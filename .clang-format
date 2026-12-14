@@ -1,0 +1,7 @@
+---
+BasedOnStyle: LLVM
+BreakBeforeBraces: Whitesmiths
+UseTab: ForIndentation
+IndentWidth: 4
+TabWidth: 4
+---
