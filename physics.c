@@ -3,16 +3,6 @@
 
 #include "physics.h"
 
-typedef struct
-	{
-	float density;          /* Fluid density */
-	float drag_normal;      /* Broadside / normal drag coefficient */
-	float drag_tangent;     /* Streamlined / tangential drag coefficient */
-	float rot_drag;         /* Rotational fluid damping */
-	float gx, gy;           /* Gravity / buoyancy bias */
-	float flow_vx, flow_vy; /* Ambient fluid velocity */
-	} Fluid2D;
-
 static inline float clampf(float v, float lo, float hi)
 	{
 	return v < lo ? lo : (v > hi ? hi : v);

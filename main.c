@@ -1,7 +1,7 @@
 
 #include "common.h"
 #include "draw.h"
-#include "ini.h"
+#include "setup.h"
 
 #include <assert.h>
 #include <math.h>
@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+
+#define ZRAND_IMPLEMENTATION
+#include "zrand.h"
 
 #define TAU 6.28318530717958647692
 #define SQRT3_2 0.8660254037844386f
@@ -18,49 +21,66 @@
 #define ROTATE_SPEED_MIN 0.2f
 #define ROTATE_SPEED_MAX 0.8f
 
-void camera_init(DemoCamera *camera)
+void camera_init(Camera2D *camera)
 	{
+	camera->target = (Vector2){0, 0};
+	camera->offset =
+	    (Vector2){GetRenderWidth() / 2.0f, GetRenderHeight() / 2.0f};
+	camera->rotation = 0.0f;
 	camera->zoom = 1.0f;
-	camera->x = ((float)WORLD_WIDTH - (float)WINDOW_WIDTH) * 0.5f;
-	camera->y = ((float)WORLD_HEIGHT - (float)WINDOW_HEIGHT) * 0.5f;
 	}
 
-void camera_clamp(DemoCamera *camera)
+/*void camera_clamp(Camera2D *camera)
+    {
+    camera->zoom = clampf(camera->zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
+
+    float view_width = (float)WINDOW_WIDTH / camera->zoom;
+    float view_height = (float)WINDOW_HEIGHT / camera->zoom;
+
+    camera->x = clampf(camera->x, 0.0f, (float)WORLD_WIDTH - view_width);
+    camera->y = clampf(camera->y, 0.0f, (float)WORLD_HEIGHT - view_height);
+    }
+
+void camera_pan(Camera2D *camera, float dx_screen, float dy_screen)
+    {
+    camera->x -= dx_screen / camera->zoom;
+    camera->y -= dy_screen / camera->zoom;
+    camera_clamp(camera);
+    }
+*/
+
+Color *rnd_colors(int n)
 	{
-	camera->zoom = clampf(camera->zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-
-	float view_width = (float)WINDOW_WIDTH / camera->zoom;
-	float view_height = (float)WINDOW_HEIGHT / camera->zoom;
-
-	camera->x = clampf(camera->x, 0.0f, (float)WORLD_WIDTH - view_width);
-	camera->y = clampf(camera->y, 0.0f, (float)WORLD_HEIGHT - view_height);
-	}
-
-void camera_pan(DemoCamera *camera, float dx_screen, float dy_screen)
-	{
-	camera->x -= dx_screen / camera->zoom;
-	camera->y -= dy_screen / camera->zoom;
-	camera_clamp(camera);
-	}
-
-void camera_zoom_at(DemoCamera *camera, float screen_x, float screen_y,
-                    float wheel)
-	{
-	if (wheel == 0.0f)
+	Color *colors = calloc(sizeof(Color), n);
+	for (int c = 0; c < n; c++)
 		{
-		return;
+		colors[c] =
+		    (Color){100 + zrand_range(0, 150), 100 + zrand_range(0, 150),
+			        100 + zrand_range(0, 150), 0};
 		}
 
-	float world_x = camera->x + screen_x / camera->zoom;
-	float world_y = camera->y + screen_y / camera->zoom;
-
-	camera->zoom = clampf(camera->zoom * powf(1.1f, wheel), CAMERA_ZOOM_MIN,
-	                      CAMERA_ZOOM_MAX);
-
-	camera->x = world_x - screen_x / camera->zoom;
-	camera->y = world_y - screen_y / camera->zoom;
-	camera_clamp(camera);
+	return colors;
 	}
+/*
+void camera_zoom_at(Camera2D *camera, float screen_x, float screen_y,
+                    float wheel)
+    {
+    if (wheel == 0.0f)
+        {
+        return;
+        }
+
+    float world_x = camera->x + screen_x / camera->zoom;
+    float world_y = camera->y + screen_y / camera->zoom;
+
+    camera->zoom = clampf(camera->zoom * powf(1.1f, wheel), CAMERA_ZOOM_MIN,
+                          CAMERA_ZOOM_MAX);
+
+    camera->x = world_x - screen_x / camera->zoom;
+    camera->y = world_y - screen_y / camera->zoom;
+    camera_clamp(camera);
+    }
+*/
 
 int main(int argc, char **argv)
 	{
@@ -69,7 +89,7 @@ int main(int argc, char **argv)
 	SetWindowPosition(80, 80);
 	SetTargetFPS(0);
 
-	DemoCamera camera;
+	Camera2D camera;
 	camera_init(&camera);
 
 	char renderer[64];
@@ -79,35 +99,46 @@ int main(int argc, char **argv)
 	uint64_t replacements = 0;
 	bool running = true;
 
+	int pop_count = 0;
+	Body2D *pop = create_ini_pop(20, &pop_count);
+	Color *colors = rnd_colors(pop_count);
+	Fluid2D fluid = {.density = 1,
+	                 .drag_normal = 1.2,
+	                 .drag_tangent = 0.1,
+	                 .rot_drag = 0.15,
+	                 .gx = 0,
+	                 .gy = 0,
+	                 .flow_vx = 0,
+	                 .flow_vy = 0};
+
+	Texture2D circle = make_circle_texture(256);
+
 	while (running && !WindowShouldClose())
 		{
 
 		if (IsMouseButtonDown(MOUSE_BUTTON_LEFT))
 			{
 			Vector2 delta = GetMouseDelta();
-			camera_pan(&camera, delta.x, delta.y);
+			//			camera_pan(&camera, delta.x, delta.y);
 			}
 
 		float wheel = GetMouseWheelMove();
 		if (wheel != 0.0f)
 			{
 			Vector2 mouse = GetMousePosition();
-			camera_zoom_at(&camera, mouse.x, mouse.y, wheel);
+			//			camera_zoom_at(&camera, mouse.x, mouse.y, wheel);
 			}
 
-		replace_accum += (double)dt;
+		// replace_accum += (double)dt;
 
-		objects_update(g_objects, OBJECT_COUNT, dt, WORLD_WIDTH, WORLD_HEIGHT);
+		sim_step(pop, pop_count, &fluid, 0.01, 3);
 
 		BeginDrawing();
 		ClearBackground((Color){BACKGROUND_R, BACKGROUND_G, BACKGROUND_B, 255});
-		draw_objects(&camera);
+		draw_bodies_fast(pop, colors, pop_count, circle, camera);
 		EndDrawing();
 		}
-	}
 
-UnloadMesh(g_mesh);
-UnloadTexture(g_atlas);
-CloseWindow();
-return 0;
-}
+	CloseWindow();
+	return 0;
+	}

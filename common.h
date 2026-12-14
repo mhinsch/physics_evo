@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <raylib.h>
+
 #define WINDOW_WIDTH 1280
 #define WINDOW_HEIGHT 720
 #define OBJECT_COUNT 10000
@@ -17,17 +19,11 @@
 
 #define SQRT2 1.4142135623730951f
 
-typedef struct
-	{
-	float x, y; /* top-left of the visible area, in world coordinates */
-	float zoom;
-	} DemoCamera;
-
-void camera_init(DemoCamera *camera);
-void camera_clamp(DemoCamera *camera);
-void camera_pan(DemoCamera *camera, float dx_screen, float dy_screen);
-void camera_zoom_at(DemoCamera *camera, float screen_x, float screen_y,
-                    float wheel);
+// lib64void camera_init(Camera2D *camera);
+// void camera_clamp(Camera2D *camera);
+// void camera_pan(Camera2D *camera, float dx_screen, float dy_screen);
+// void camera_zoom_at(Camera2D *camera, float screen_x, float screen_y,
+//                     float wheel);
 
 #define SPEED_MIN 60.0f
 #define SPEED_MAX 240.0f

@@ -84,4 +84,19 @@ typedef struct
 	float torque;
 	} Body2D;
 
+typedef struct
+	{
+	float density;          /* Fluid density */
+	float drag_normal;      /* Broadside / normal drag coefficient */
+	float drag_tangent;     /* Streamlined / tangential drag coefficient */
+	float rot_drag;         /* Rotational fluid damping */
+	float gx, gy;           /* Gravity / buoyancy bias */
+	float flow_vx, flow_vy; /* Ambient fluid velocity */
+	} Fluid2D;
+
+/* Assumes `bodies` is ordered topologically (parents appear before children).
+ */
+void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
+              int pos_iters);
+
 #endif // PHYSICS_H
