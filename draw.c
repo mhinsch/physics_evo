@@ -113,6 +113,8 @@ void draw_bodies_fast(const Body2D *bodies, const Color *colors, int count,
 		float draw_r = r / 0.45f;
 		Rectangle dst = {b->x, b->y, draw_r * 2.0f, draw_r * 2.0f};
 		Vector2 origin = {draw_r, draw_r};
-		DrawTexturePro(circle_tex, src, dst, origin, b->angle * RAD2DEG, col);
+		// DrawTexturePro(circle_tex, src, dst, origin, b->angle * RAD2DEG,
+		// col);
+		DrawTexturePro(circle_tex, src, dst, origin, 0, col);
 		}
 	}

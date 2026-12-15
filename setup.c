@@ -31,7 +31,7 @@ static BodyDesc create_rnd_shape(int parent_idx)
 
 	shape.rest_angle = zrand_f64() * 2 * M_PI;
 	shape.target_angle = zrand_f64() * 2 * M_PI;
-	shape.motor_force = zrand_f64();
+	shape.motor_force = 10 * zrand_f64();
 	shape.elasticity = zrand_f64();
 	shape.damping = zrand_f64();
 
@@ -44,7 +44,7 @@ static BodyDesc create_rnd_shape(int parent_idx)
 	else if (pick < 0.6666)
 		{
 		shape.type = SHAPE_CIRCLE;
-		shape.geom.circle.r = zrand_f64() * 5 + 2;
+		shape.geom.circle.r = zrand_f64() * 2 + 1;
 		}
 	else
 		{
