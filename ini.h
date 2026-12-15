@@ -30,6 +30,7 @@ typedef struct
 /* Builds `out_bodies` from `descs`. Assumes `descs` is ordered topologically
    (parent_idx < i whenever parent_idx >= 0). Returns number of bodies created.
  */
-int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies);
+int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies,
+                     int parent_idx_offs);
 
 #endif // INI_H

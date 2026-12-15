@@ -38,19 +38,19 @@ static BodyDesc create_rnd_shape(int parent_idx)
 	if (pick < 0.3333)
 		{
 		shape.type = SHAPE_RECT;
-		shape.geom.rect.w = zrand_f64() * 5;
-		shape.geom.rect.h = zrand_f64() * 5;
+		shape.geom.rect.w = zrand_f64() * 5 + 2;
+		shape.geom.rect.h = zrand_f64() * 5 + 2;
 		}
 	else if (pick < 0.6666)
 		{
 		shape.type = SHAPE_CIRCLE;
-		shape.geom.circle.r = zrand_f64() * 5;
+		shape.geom.circle.r = zrand_f64() * 5 + 2;
 		}
 	else
 		{
 		shape.type = SHAPE_TRIANGLE;
-		shape.geom.tri.base = zrand_f64() * 5;
-		shape.geom.tri.height = zrand_f64() * 5;
+		shape.geom.tri.base = zrand_f64() * 5 + 2;
+		shape.geom.tri.height = zrand_f64() * 5 + 2;
 		}
 
 	return shape;
@@ -76,11 +76,11 @@ Body2D *create_ini_pop(int n, int *count)
 	for (int i = 0; i < n; i++)
 		{
 		tmp[0] = create_rnd_shape(-1);
-		for (int b = 1; b < sizes[idx]; b++)
+		for (int b = 1; b < sizes[i]; b++)
 			{
-			tmp[b] = create_rnd_shape(idx + b);
+			tmp[b] = create_rnd_shape(b - 1);
 			}
-		bodies_from_desc(tmp, sizes[i], bodies + i);
+		bodies_from_desc(tmp, sizes[i], bodies + idx, idx);
 		idx += sizes[i];
 		}
 

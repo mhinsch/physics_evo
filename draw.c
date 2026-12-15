@@ -40,6 +40,7 @@ void draw_bodies_fast(const Body2D *bodies, const Color *colors, int count,
 	/* Pass 1: Batch all triangles & rectangle quads in one RL_TRIANGLES stream
 	 */
 	rlSetTexture(rlGetTextureIdDefault());
+	rlDisableBackfaceCulling();
 	rlBegin(RL_TRIANGLES);
 
 	for (int i = 0; i < count; i++)

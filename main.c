@@ -56,7 +56,7 @@ Color *rnd_colors(int n)
 		{
 		colors[c] =
 		    (Color){100 + zrand_range(0, 150), 100 + zrand_range(0, 150),
-			        100 + zrand_range(0, 150), 0};
+			        100 + zrand_range(0, 150), 255};
 		}
 
 	return colors;
@@ -133,9 +133,13 @@ int main(int argc, char **argv)
 
 		sim_step(pop, pop_count, &fluid, 0.01, 3);
 
+		printf(".");
+
 		BeginDrawing();
-		ClearBackground((Color){BACKGROUND_R, BACKGROUND_G, BACKGROUND_B, 255});
+		BeginMode2D(camera);
+		ClearBackground((Color){20, 20, 20, 255});
 		draw_bodies_fast(pop, colors, pop_count, circle, camera);
+		EndMode2D();
 		EndDrawing();
 		}
 

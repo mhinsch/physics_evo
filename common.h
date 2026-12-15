@@ -25,13 +25,6 @@
 // void camera_zoom_at(Camera2D *camera, float screen_x, float screen_y,
 //                     float wheel);
 
-#define SPEED_MIN 60.0f
-#define SPEED_MAX 240.0f
-
-#define BACKGROUND_R 15
-#define BACKGROUND_G 15
-#define BACKGROUND_B 20
-
 static float clampf(float value, float min_value, float max_value)
 	{
 	if (value < min_value)

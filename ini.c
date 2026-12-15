@@ -75,7 +75,8 @@ static void rot2d_create(float x, float y, float ang, float *ox, float *oy)
 /* Builds `out_bodies` from `descs`. Assumes `descs` is ordered topologically
    (parent_idx < i whenever parent_idx >= 0). Returns number of bodies created.
  */
-int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies)
+int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies,
+                     int parent_idx_offs)
 	{
 	if (!descs || !out_bodies || count <= 0)
 		return 0;
@@ -91,6 +92,7 @@ int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies)
 
 		b->type = d->type;
 		b->parent_idx = d->parent_idx;
+		b->geom = d->geom;
 		b->rest_angle = d->rest_angle;
 		b->target_angle = d->target_angle;
 		b->motor_force = d->motor_force;
@@ -119,6 +121,8 @@ int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies)
 		else
 			{
 			const Body2D *parent = &out_bodies[d->parent_idx];
+			// update, so that it's consistent with population
+			b->parent_idx += parent_idx_offs;
 
 			/* Hinge point in child's CoM-relative frame */
 			float hinge_rel_x = d->child_hinge_x - com_x;
