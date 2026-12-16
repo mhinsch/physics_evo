@@ -5,7 +5,7 @@
 
 #include "zrand.h"
 
-static ShapeDesc create_rnd_shape(int parent_idx)
+static ShapeDesc create_rnd_shape(int parent_idx, int maxx, int maxy)
 	{
 	float pick = zrand_f32();
 
@@ -15,8 +15,8 @@ static ShapeDesc create_rnd_shape(int parent_idx)
 	shape.material_density = 1.0;
 	if (parent_idx < 0)
 		{
-		shape.geom.x = zrand_f64() * 1000;
-		shape.geom.y = zrand_f64() * 1000;
+		shape.geom.x = zrand_f64() * maxx;
+		shape.geom.y = zrand_f64() * maxy;
 		}
 	else
 		{
@@ -32,9 +32,9 @@ static ShapeDesc create_rnd_shape(int parent_idx)
 
 	shape.rest_angle = zrand_f64() * 2 * M_PI;
 	shape.target_angle = zrand_f64() * 2 * M_PI;
-	shape.motor_force = 10 * zrand_f64();
-	shape.elasticity = zrand_f64();
-	shape.damping = zrand_f64();
+	shape.motor_force = 50 * zrand_f64();
+	shape.elasticity = 50 * zrand_f64();
+	shape.damping = 5 * zrand_f64();
 
 	if (pick < 0.3333)
 		{
@@ -57,7 +57,19 @@ static ShapeDesc create_rnd_shape(int parent_idx)
 	return shape;
 	}
 
-void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom)
+Animal create_rnd_animal(int idx, int size)
+	{
+	return (Animal){.body = idx,
+	                .size = size,
+	                .energy = 1,
+	                .amplitude_t = zrand_f64() * 3,
+	                .amplitude_b = zrand_f64() * 3,
+	                .period_t = zrand_f64() * 20,
+	                .period_b = zrand_f64() * 20};
+	}
+
+void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom,
+                    Animal **animals, int maxx, int maxy)
 	{
 	int sum = 0;
 	int sizes[n];
@@ -71,18 +83,20 @@ void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom)
 
 	*shapes = calloc(sizeof(Shape2D), sum);
 	*geom = calloc(sizeof(Geometry), sum);
+	*animals = calloc(sizeof(Animal), n);
 
 	ShapeDesc tmp[6];
 
 	int idx = 0;
 	for (int i = 0; i < n; i++)
 		{
-		tmp[0] = create_rnd_shape(-1);
+		tmp[0] = create_rnd_shape(-1, maxx, maxy);
 		for (int b = 1; b < sizes[i]; b++)
 			{
-			tmp[b] = create_rnd_shape(b - 1);
+			tmp[b] = create_rnd_shape(b - 1, maxx, maxy);
 			}
 		shapes_from_desc(tmp, sizes[i], *shapes + idx, *geom + idx, idx);
+		(*animals)[i] = create_rnd_animal(idx, sizes[i]);
 		idx += sizes[i];
 		}
 	}

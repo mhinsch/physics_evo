@@ -1,29 +1,7 @@
 #ifndef COMMON_H
 #define COMMON_H
 
-#include <stdbool.h>
-#include <stdint.h>
-
-#include <raylib.h>
-
-#define WINDOW_WIDTH 1280
-#define WINDOW_HEIGHT 720
-#define OBJECT_COUNT 10000
-
-/* v4 renders a world 2x wider and 2x taller than the window (4x the area). */
-#define WORLD_WIDTH (WINDOW_WIDTH * 2)
-#define WORLD_HEIGHT (WINDOW_HEIGHT * 2)
-
-#define CAMERA_ZOOM_MIN 0.5f
-#define CAMERA_ZOOM_MAX 8.0f
-
 #define SQRT2 1.4142135623730951f
-
-// lib64void camera_init(Camera2D *camera);
-// void camera_clamp(Camera2D *camera);
-// void camera_pan(Camera2D *camera, float dx_screen, float dy_screen);
-// void camera_zoom_at(Camera2D *camera, float screen_x, float screen_y,
-//                     float wheel);
 
 static float clampf(float value, float min_value, float max_value)
 	{

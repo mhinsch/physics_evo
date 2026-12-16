@@ -89,7 +89,8 @@ void sim_step(Shape2D *shapes, Geometry *geom, int count, const Fluid2D *fluid,
 		Geometry *parent_g = &geom[child_b->parent_idx];
 
 		float rel_angle = wrap_angle(child_g->angle - parent_g->angle);
-		float angle_err = wrap_angle(child_b->target_angle - rel_angle);
+		float angle_err =
+		    wrap_angle(child_b->action * child_b->target_angle - rel_angle);
 		float rel_omega = child_b->omega - parent_b->omega;
 
 		/* Spring-damper motor torque */

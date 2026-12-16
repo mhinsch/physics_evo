@@ -99,6 +99,7 @@ int shapes_from_desc(const ShapeDesc *descs, int count, Shape2D *out_bodies,
 		b->motor_force = d->motor_force;
 		b->elasticity = d->elasticity;
 		b->damping = d->damping;
+		b->action = 1.0;
 
 		b->vx = 0.0f;
 		b->vy = 0.0f;

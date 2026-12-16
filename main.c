@@ -2,6 +2,7 @@
 #include "common.h"
 #include "draw.h"
 #include "setup.h"
+#include "ui.h"
 
 #include <assert.h>
 #include <math.h>
@@ -21,33 +22,13 @@
 #define ROTATE_SPEED_MIN 0.2f
 #define ROTATE_SPEED_MAX 0.8f
 
-void camera_init(Camera2D *camera)
+#define MEASURE_C 100
+
+double bench_now(void)
 	{
-	camera->target = (Vector2){0, 0};
-	camera->offset =
-	    (Vector2){GetRenderWidth() / 2.0f, GetRenderHeight() / 2.0f};
-	camera->rotation = 0.0f;
-	camera->zoom = 1.0f;
-	}
-
-void camera_clamp(Camera2D *camera)
-	{
-	camera->zoom = clampf(camera->zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-
-	float view_width = (float)WINDOW_WIDTH / camera->zoom;
-	float view_height = (float)WINDOW_HEIGHT / camera->zoom;
-
-	camera->target.x =
-	    clampf(camera->target.x, 0.0f, (float)WORLD_WIDTH - view_width);
-	camera->target.y =
-	    clampf(camera->target.y, 0.0f, (float)WORLD_HEIGHT - view_height);
-	}
-
-void camera_pan(Camera2D *camera, float dx_screen, float dy_screen)
-	{
-	camera->target.x -= dx_screen / camera->zoom;
-	camera->target.y -= dy_screen / camera->zoom;
-	camera_clamp(camera);
+	static struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
 	}
 
 Color *rnd_colors(int n)
@@ -63,48 +44,47 @@ Color *rnd_colors(int n)
 	return colors;
 	}
 
-void camera_zoom_at(Camera2D *camera, float screen_x, float screen_y,
-                    float wheel)
-	{
-	if (wheel == 0.0f)
-		{
-		return;
-		}
-
-	float world_x = camera->target.x + screen_x / camera->zoom;
-	float world_y = camera->target.y + screen_y / camera->zoom;
-
-	camera->zoom = clampf(camera->zoom * powf(1.1f, wheel), CAMERA_ZOOM_MIN,
-	                      CAMERA_ZOOM_MAX);
-
-	camera->target.x = world_x - screen_x / camera->zoom;
-	camera->target.y = world_y - screen_y / camera->zoom;
-	camera_clamp(camera);
-	}
-
 int main(int argc, char **argv)
 	{
-	InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT,
+	UIParams uipars = {
+	    .zoom_min = 0.5f, .zoom_max = 8.0f, .window_w = 2000, .window_h = 1200};
+
+	uipars.world_w = uipars.window_w * 2;
+	uipars.world_h = uipars.window_h * 2;
+
+	InitWindow(uipars.window_w, uipars.window_h,
 	           "Raylib v5 (atlas+cull) - 10000 shapes");
 	SetWindowPosition(80, 80);
-	SetTargetFPS(0);
+	SetTargetFPS(60);
 
 	Camera2D camera;
-	camera_init(&camera);
+	camera_init(&camera, uipars);
 
 	char renderer[64];
 
-	double replace_accum = 0.0;
-	uint64_t title_frames = 0;
-	uint64_t replacements = 0;
 	bool running = true;
 
-	int pop_count = 0;
+	double now_sim = 0;
+	double sim_dt = 0.001;
+	double sim_t = 0;
+	int sim_count = 0;
+
+	double now_render = 0;
+	double render_dt = 0;
+	double render_t = 0;
+	double render_count = 0;
+
+	int t = 0;
+
+	int pop_count = 2000;
+	int shape_count = 0;
 	Shape2D *shapes;
 	Geometry *geom;
+	Animal *animals;
 
-	create_ini_pop(20, &pop_count, &shapes, &geom);
-	Color *colors = rnd_colors(pop_count);
+	create_ini_pop(pop_count, &shape_count, &shapes, &geom, &animals,
+	               uipars.world_w, uipars.world_h);
+	Color *colors = rnd_colors(shape_count);
 	Fluid2D fluid = {.density = 1,
 	                 .drag_normal = 1.2,
 	                 .drag_tangent = 0.1,
@@ -122,28 +102,52 @@ int main(int argc, char **argv)
 		if (IsMouseButtonDown(MOUSE_BUTTON_LEFT))
 			{
 			Vector2 delta = GetMouseDelta();
-			camera_pan(&camera, delta.x, delta.y);
+			camera_pan(&camera, uipars, delta.x, delta.y);
 			}
 
 		float wheel = GetMouseWheelMove();
 		if (wheel != 0.0f)
 			{
 			Vector2 mouse = GetMousePosition();
-			camera_zoom_at(&camera, mouse.x, mouse.y, wheel);
+			camera_zoom_at(&camera, uipars, mouse.x, mouse.y, wheel);
 			}
 
 		// replace_accum += (double)dt;
 
-		sim_step(shapes, geom, pop_count, &fluid, 0.01, 3);
+		if (t % 3 == 0)
+			{
+			sim_step_animals(animals, pop_count, shapes, t);
+			}
 
+		now_sim = bench_now();
+		sim_step(shapes, geom, shape_count, &fluid, 1 / 60.0, 3);
+		sim_dt = bench_now() - now_sim;
+		sim_t += sim_dt;
+		if (sim_count++ >= MEASURE_C)
+			{
+			printf("sim: %g\n", sim_t / sim_count);
+			sim_t = 0;
+			sim_count = 0;
+			}
 		//		printf(".");
 
 		BeginDrawing();
 		BeginMode2D(camera);
 		ClearBackground((Color){20, 20, 20, 255});
-		draw_bodies_fast(geom, colors, pop_count, circle, camera);
+		now_render = bench_now();
+		draw_bodies_fast(geom, colors, shape_count, circle, camera);
+		render_dt = bench_now() - now_render;
+		render_t += render_dt;
+		if (render_count++ >= MEASURE_C)
+			{
+			printf("render: %g\n", render_t / render_count);
+			render_t = 0;
+			render_count = 0;
+			}
 		EndMode2D();
 		EndDrawing();
+
+		t++;
 		}
 
 	CloseWindow();

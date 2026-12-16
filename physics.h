@@ -76,6 +76,7 @@ typedef struct
 	float motor_force;  /* Max torque / drive strength */
 	float elasticity;   /* Angular spring stiffness (k) */
 	float damping;      /* Angular velocity damping */
+	float action;
 
 	/* World state */
 	float vx, vy;
