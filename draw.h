@@ -4,5 +4,5 @@
 
 Texture2D make_circle_texture(int size);
 
-void draw_bodies_fast(const Body2D *bodies, const Color *colors, int count,
+void draw_bodies_fast(const Geometry *bodies, const Color *colors, int count,
                       Texture2D circle_tex, Camera2D cam);

@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdio.h>
 
 #include "physics.h"
 
@@ -26,7 +27,20 @@ static inline Vector2 to_world(float bx, float by, float ang, float lx,
 	return (Vector2){bx + c * lx - s * ly, by + s * lx + c * ly};
 	}
 
-void draw_bodies_fast(const Body2D *bodies, const Color *colors, int count,
+static inline float span(const Geometry *shape)
+	{
+	if (shape->type == SHAPE_CIRCLE)
+		{
+		return 2 * shape->geom.circle.r;
+		}
+	if (shape->type == SHAPE_TRIANGLE)
+		{
+		return shape->geom.tri.base + shape->geom.tri.height;
+		}
+	return fmaxf(shape->geom.rect.h, shape->geom.rect.w);
+	}
+
+void draw_bodies_fast(const Geometry *shapes, const Color *colors, int count,
                       Texture2D circle_tex, Camera2D cam)
 	{
 	/* Optional simple view bounds check */
@@ -45,9 +59,9 @@ void draw_bodies_fast(const Body2D *bodies, const Color *colors, int count,
 
 	for (int i = 0; i < count; i++)
 		{
-		const Body2D *b = &bodies[i];
+		const Geometry *b = &shapes[i];
 		const Color col = colors[i];
-		float pad = b->span;
+		float pad = span(b);
 		if (b->x + pad < min_x || b->x - pad > max_x || b->y + pad < min_y ||
 		    b->y - pad > max_y)
 			{
@@ -96,7 +110,7 @@ void draw_bodies_fast(const Body2D *bodies, const Color *colors, int count,
 	                 -(float)circle_tex.height};
 	for (int i = 0; i < count; i++)
 		{
-		const Body2D *b = &bodies[i];
+		const Geometry *b = &shapes[i];
 		const Color col = colors[i];
 		if (b->type != SHAPE_CIRCLE)
 			continue;

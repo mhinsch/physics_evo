@@ -1,29 +1,30 @@
 #include <stdlib.h>
 
+#include "ini.h"
 #include "setup.h"
 
 #include "zrand.h"
 
-static BodyDesc create_rnd_shape(int parent_idx)
+static ShapeDesc create_rnd_shape(int parent_idx)
 	{
 	float pick = zrand_f32();
 
-	BodyDesc shape;
+	ShapeDesc shape;
 
 	shape.parent_idx = parent_idx;
 	shape.material_density = 1.0;
 	if (parent_idx < 0)
 		{
-		shape.init_x = zrand_f64() * 1000;
-		shape.init_y = zrand_f64() * 1000;
+		shape.geom.x = zrand_f64() * 1000;
+		shape.geom.y = zrand_f64() * 1000;
 		}
 	else
 		{
-		shape.init_x = 0;
-		shape.init_y = 0;
+		shape.geom.x = 0;
+		shape.geom.y = 0;
 		}
 
-	shape.init_angle = zrand_f64() * 2 * M_PI;
+	shape.geom.angle = zrand_f64() * 2 * M_PI;
 	shape.parent_anchor_x = zrand_f64();
 	shape.parent_anchor_y = zrand_f64();
 	shape.child_hinge_x = zrand_f64();
@@ -37,26 +38,26 @@ static BodyDesc create_rnd_shape(int parent_idx)
 
 	if (pick < 0.3333)
 		{
-		shape.type = SHAPE_RECT;
-		shape.geom.rect.w = zrand_f64() * 5 + 2;
-		shape.geom.rect.h = zrand_f64() * 5 + 2;
+		shape.geom.type = SHAPE_RECT;
+		shape.geom.geom.rect.w = zrand_f64() * 5 + 2;
+		shape.geom.geom.rect.h = zrand_f64() * 5 + 2;
 		}
 	else if (pick < 0.6666)
 		{
-		shape.type = SHAPE_CIRCLE;
-		shape.geom.circle.r = zrand_f64() * 2 + 1;
+		shape.geom.type = SHAPE_CIRCLE;
+		shape.geom.geom.circle.r = zrand_f64() * 2 + 1;
 		}
 	else
 		{
-		shape.type = SHAPE_TRIANGLE;
-		shape.geom.tri.base = zrand_f64() * 5 + 2;
-		shape.geom.tri.height = zrand_f64() * 5 + 2;
+		shape.geom.type = SHAPE_TRIANGLE;
+		shape.geom.geom.tri.base = zrand_f64() * 5 + 2;
+		shape.geom.geom.tri.height = zrand_f64() * 5 + 2;
 		}
 
 	return shape;
 	}
 
-Body2D *create_ini_pop(int n, int *count)
+void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom)
 	{
 	int sum = 0;
 	int sizes[n];
@@ -68,9 +69,10 @@ Body2D *create_ini_pop(int n, int *count)
 
 	*count = sum;
 
-	Body2D *bodies = calloc(sizeof(Body2D), sum);
+	*shapes = calloc(sizeof(Shape2D), sum);
+	*geom = calloc(sizeof(Geometry), sum);
 
-	BodyDesc tmp[6];
+	ShapeDesc tmp[6];
 
 	int idx = 0;
 	for (int i = 0; i < n; i++)
@@ -80,11 +82,9 @@ Body2D *create_ini_pop(int n, int *count)
 			{
 			tmp[b] = create_rnd_shape(b - 1);
 			}
-		bodies_from_desc(tmp, sizes[i], bodies + idx, idx);
+		shapes_from_desc(tmp, sizes[i], *shapes + idx, *geom + idx, idx);
 		idx += sizes[i];
 		}
-
-	return bodies;
 	}
 
 /*	BodyDesc parts[3] = {{.type = SHAPE_RECT,

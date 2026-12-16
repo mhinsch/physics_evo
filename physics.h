@@ -33,35 +33,39 @@ typedef enum
 	SHAPE_TRIANGLE
 	} ShapeType;
 
-    /* Geometry parameters (in description local space) */
-	typedef union {
-	struct
-		{
-		float w, h;
-		} rect;
-	struct
-		{
-		float r;
-		} circle;
-	struct
-		{
-		float base, height;
-		} tri; /* Vertices: (0,0), (base,0), (0,height) */
+/* Geometry */
+typedef struct
+	{
+	ShapeType type;
+	float angle; /* World orientation in radians */
+	float x, y;  /* Center of mass in world space */
+
+		union {
+		struct
+			{
+			float w, h;
+			} rect;
+		struct
+			{
+			float r;
+			} circle;
+		struct
+			{
+			float base, height;
+			} tri; /* Vertices: (0,0), (base,0), (0,height) */
+		} geom;
+
 	} Geometry;
 
 typedef struct
 	{
-	ShapeType type;
-
-	Geometry geom;
-
 	float mass;
 	float inertia;
 	float area; /* Used for fluid drag scaling */
 	float span; /* Characteristic length for rotational drag */
 
-	/* Local anchor on parent (relative to parent CoM) and vector from hinge to
-	 * child CoM */
+	/* Local anchor on parent (relative to parent CoM) and vector from hinge
+	 * to child CoM */
 	float parent_anchor_x, parent_anchor_y;
 	float local_offset_x, local_offset_y;
 
@@ -74,15 +78,13 @@ typedef struct
 	float damping;      /* Angular velocity damping */
 
 	/* World state */
-	float x, y; /* Center of mass in world space */
 	float vx, vy;
-	float angle; /* World orientation in radians */
 	float omega; /* Angular velocity */
 
 	/* Scratch accumulators for the step */
 	float fx, fy;
 	float torque;
-	} Body2D;
+	} Shape2D;
 
 typedef struct
 	{
@@ -94,9 +96,10 @@ typedef struct
 	float flow_vx, flow_vy; /* Ambient fluid velocity */
 	} Fluid2D;
 
-/* Assumes `bodies` is ordered topologically (parents appear before children).
+/* Assumes `bodies` is ordered topologically (parents appear before
+ * children).
  */
-void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
-              int pos_iters);
+void sim_step(Shape2D *shapes, Geometry *geom, int count, const Fluid2D *fluid,
+              float dt, int pos_iters);
 
 #endif // PHYSICS_H

@@ -27,8 +27,8 @@ static inline void rot2d(float x, float y, float ang, float *ox, float *oy)
 
 /* Assumes `bodies` is ordered topologically (parents appear before children).
  */
-void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
-              int pos_iters)
+void sim_step(Shape2D *shapes, Geometry *geom, int count, const Fluid2D *fluid,
+              float dt, int pos_iters)
 	{
 	if (count <= 0 || dt <= 0.0f)
 		return;
@@ -36,7 +36,8 @@ void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
 	/* 1. Clear forces and apply gravity + anisotropic 2D fluid drag */
 	for (int i = 0; i < count; i++)
 		{
-		Body2D *b = &bodies[i];
+		Shape2D *b = &shapes[i];
+		Geometry *g = &geom[i];
 		b->fx = b->mass * fluid->gx;
 		b->fy = b->mass * fluid->gy;
 		b->torque = 0.0f;
@@ -53,8 +54,8 @@ void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
 			float vy_n = rvy / speed;
 
 			/* Body's forward/heading unit vector */
-			float hx = cosf(b->angle);
-			float hy = sinf(b->angle);
+			float hx = cosf(g->angle);
+			float hy = sinf(g->angle);
 
 			/* Component of velocity along heading (tangent) vs perpendicular
 			 * (normal)
@@ -79,45 +80,48 @@ void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
 	/* 2. Powered & elastic hinges (bottom-up for parent reaction torque) */
 	for (int i = count - 1; i >= 0; i--)
 		{
-		Body2D *child = &bodies[i];
-		if (child->parent_idx < 0)
+		Shape2D *child_b = &shapes[i];
+		Geometry *child_g = &geom[i];
+		if (child_b->parent_idx < 0)
 			continue;
 
-		Body2D *parent = &bodies[child->parent_idx];
+		Shape2D *parent_b = &shapes[child_b->parent_idx];
+		Geometry *parent_g = &geom[child_b->parent_idx];
 
-		float rel_angle = wrap_angle(child->angle - parent->angle);
-		float angle_err = wrap_angle(child->target_angle - rel_angle);
-		float rel_omega = child->omega - parent->omega;
+		float rel_angle = wrap_angle(child_g->angle - parent_g->angle);
+		float angle_err = wrap_angle(child_b->target_angle - rel_angle);
+		float rel_omega = child_b->omega - parent_b->omega;
 
 		/* Spring-damper motor torque */
 		float hinge_torque =
-		    child->elasticity * angle_err - child->damping * rel_omega;
-		if (child->motor_force > 0.0f)
+		    child_b->elasticity * angle_err - child_b->damping * rel_omega;
+		if (child_b->motor_force > 0.0f)
 			{
-			hinge_torque =
-			    clampf(hinge_torque, -child->motor_force, child->motor_force);
+			hinge_torque = clampf(hinge_torque, -child_b->motor_force,
+			                      child_b->motor_force);
 			}
 
-		child->torque += hinge_torque;
-		parent->torque -= hinge_torque;
+		child_b->torque += hinge_torque;
+		parent_b->torque -= hinge_torque;
 
 		/* Propagate child's linear force to parent's hinge anchor for emergent
 		 * propulsion */
 		float ax, ay;
-		rot2d(child->parent_anchor_x, child->parent_anchor_y, parent->angle,
-		      &ax, &ay);
-		float rx = (parent->x + ax) - parent->x;
-		float ry = (parent->y + ay) - parent->y;
+		rot2d(child_b->parent_anchor_x, child_b->parent_anchor_y,
+		      parent_g->angle, &ax, &ay);
+		float rx = (parent_g->x + ax) - parent_g->x;
+		float ry = (parent_g->y + ay) - parent_g->y;
 
-		parent->fx += child->fx;
-		parent->fy += child->fy;
-		parent->torque += rx * child->fy - ry * child->fx;
+		parent_b->fx += child_b->fx;
+		parent_b->fy += child_b->fy;
+		parent_b->torque += rx * child_b->fy - ry * child_b->fx;
 		}
 
 	/* 3. Semi-implicit Euler velocity integration */
 	for (int i = 0; i < count; i++)
 		{
-		Body2D *b = &bodies[i];
+		Shape2D *b = &shapes[i];
+		Geometry *g = &geom[i];
 		float inv_m = (b->mass > 0.0f) ? (1.0f / b->mass) : 0.0f;
 		float inv_i = (b->inertia > 0.0f) ? (1.0f / b->inertia) : 0.0f;
 
@@ -125,9 +129,9 @@ void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
 		b->vy += b->fy * inv_m * dt;
 		b->omega += b->torque * inv_i * dt;
 
-		b->x += b->vx * dt;
-		b->y += b->vy * dt;
-		b->angle = wrap_angle(b->angle + b->omega * dt);
+		g->x += b->vx * dt;
+		g->y += b->vy * dt;
+		g->angle = wrap_angle(g->angle + b->omega * dt);
 		}
 
 	/* 4. Fast positional hinge projection (top-down, no inter-body collision)
@@ -136,40 +140,43 @@ void sim_step(Body2D *bodies, int count, const Fluid2D *fluid, float dt,
 		{
 		for (int i = 0; i < count; i++)
 			{
-			Body2D *child = &bodies[i];
-			if (child->parent_idx < 0)
+			Shape2D *child_b = &shapes[i];
+			Geometry *child_g = &geom[i];
+			if (child_b->parent_idx < 0)
 				continue;
 
-			Body2D *parent = &bodies[child->parent_idx];
+			Shape2D *parent_b = &shapes[child_b->parent_idx];
+			Geometry *parent_g = &geom[child_b->parent_idx];
 
 			/* World hinge pivot from parent */
 			float pax, pay;
-			rot2d(child->parent_anchor_x, child->parent_anchor_y, parent->angle,
-			      &pax, &pay);
-			float jx = parent->x + pax;
-			float jy = parent->y + pay;
+			rot2d(child_b->parent_anchor_x, child_b->parent_anchor_y,
+			      parent_g->angle, &pax, &pay);
+			float jx = parent_g->x + pax;
+			float jy = parent_g->y + pay;
 
 			/* Child's hinge pivot in world space */
 			float cox, coy;
-			rot2d(-child->local_offset_x, -child->local_offset_y, child->angle,
-			      &cox, &coy);
-			float cx = child->x + cox;
-			float cy = child->y + coy;
+			rot2d(-child_b->local_offset_x, -child_b->local_offset_y,
+			      child_g->angle, &cox, &coy);
+			float cx = child_g->x + cox;
+			float cy = child_g->y + coy;
 
 			float err_x = jx - cx;
 			float err_y = jy - cy;
 
-			float w_p = (parent->mass > 0.0f) ? (1.0f / parent->mass) : 0.0f;
-			float w_c = (child->mass > 0.0f) ? (1.0f / child->mass) : 0.0f;
+			float w_p =
+			    (parent_b->mass > 0.0f) ? (1.0f / parent_b->mass) : 0.0f;
+			float w_c = (child_b->mass > 0.0f) ? (1.0f / child_b->mass) : 0.0f;
 			float w_sum = w_p + w_c;
 			if (w_sum <= 0.0f)
 				continue;
 
 			/* Positionally snap joint error weighted by inverse mass */
-			parent->x -= err_x * (w_p / w_sum);
-			parent->y -= err_y * (w_p / w_sum);
-			child->x += err_x * (w_c / w_sum);
-			child->y += err_y * (w_c / w_sum);
+			parent_g->x -= err_x * (w_p / w_sum);
+			parent_g->y -= err_y * (w_p / w_sum);
+			child_g->x += err_x * (w_c / w_sum);
+			child_g->y += err_y * (w_c / w_sum);
 			}
 		}
 	}

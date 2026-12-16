@@ -5,15 +5,10 @@
 
 typedef struct
 	{
-	ShapeType type;
 	int parent_idx;         /* -1 for root */
 	float material_density; /* Mass per unit area */
 
 	Geometry geom;
-
-	/* Initial world placement (used for root, or offset seed for children) */
-	float init_x, init_y;
-	float init_angle;
 
 	/* Hinge connection (used when parent_idx >= 0) */
 	float parent_anchor_x,
@@ -25,12 +20,12 @@ typedef struct
 	float motor_force;
 	float elasticity;
 	float damping;
-	} BodyDesc;
+	} ShapeDesc;
 
 /* Builds `out_bodies` from `descs`. Assumes `descs` is ordered topologically
    (parent_idx < i whenever parent_idx >= 0). Returns number of bodies created.
  */
-int bodies_from_desc(const BodyDesc *descs, int count, Body2D *out_bodies,
-                     int parent_idx_offs);
+int shapes_from_desc(const ShapeDesc *descs, int count, Shape2D *out_bodies,
+                     Geometry *out_geom, int parent_idx_offs);
 
 #endif // INI_H

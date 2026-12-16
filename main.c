@@ -100,7 +100,10 @@ int main(int argc, char **argv)
 	bool running = true;
 
 	int pop_count = 0;
-	Body2D *pop = create_ini_pop(2000, &pop_count);
+	Shape2D *shapes;
+	Geometry *geom;
+
+	create_ini_pop(20, &pop_count, &shapes, &geom);
 	Color *colors = rnd_colors(pop_count);
 	Fluid2D fluid = {.density = 1,
 	                 .drag_normal = 1.2,
@@ -131,14 +134,14 @@ int main(int argc, char **argv)
 
 		// replace_accum += (double)dt;
 
-		sim_step(pop, pop_count, &fluid, 0.01, 3);
+		sim_step(shapes, geom, pop_count, &fluid, 0.01, 3);
 
 		//		printf(".");
 
 		BeginDrawing();
 		BeginMode2D(camera);
 		ClearBackground((Color){20, 20, 20, 255});
-		draw_bodies_fast(pop, colors, pop_count, circle, camera);
+		draw_bodies_fast(geom, colors, pop_count, circle, camera);
 		EndMode2D();
 		EndDrawing();
 		}
