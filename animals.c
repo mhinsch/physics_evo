@@ -13,7 +13,8 @@ void sim_step_animals(Animal *animals, int count, Shape2D *shapes, int t)
 
 		for (int s = 1; s < a->size; s++)
 			{
-			shapes[a->body + s].action = a->amplitude_b * sin(s / a->period_b);
+			shapes[a->body + s].action =
+			    action_t + a->amplitude_b * sin(s / a->period_b);
 			}
 		}
 	}

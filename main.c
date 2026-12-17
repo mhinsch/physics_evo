@@ -6,6 +6,7 @@
 
 #include <assert.h>
 #include <math.h>
+#include <raylib.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +45,37 @@ Color *rnd_colors(int n)
 	return colors;
 	}
 
+typedef struct
+	{
+	float x, y;
+	float d;
+	} Spd;
+
+float record_speed(const Animal *animals, int count, const Geometry *geom,
+                   Spd *spd, int *fastest)
+	{
+	float max_v = 0;
+	for (int i = 0; i < count; i++)
+		{
+		int g = animals[i].body;
+		if (spd[i].x != 0 || spd[i].y != 0)
+			{
+			float dx = geom[g].x - spd[i].x;
+			float dy = geom[g].y - spd[i].y;
+			spd[i].d = sqrt(dx * dx + dy * dy);
+			if (spd[i].d > max_v)
+				{
+				max_v = spd[i].d;
+				*fastest = i;
+				}
+			}
+		spd[i].x = geom[g].x;
+		spd[i].y = geom[g].y;
+		}
+
+	return max_v;
+	}
+
 int main(int argc, char **argv)
 	{
 	UIParams uipars = {
@@ -76,7 +108,7 @@ int main(int argc, char **argv)
 
 	int t = 0;
 
-	int pop_count = 2000;
+	int pop_count = 10000;
 	int shape_count = 0;
 	Shape2D *shapes;
 	Geometry *geom;
@@ -96,6 +128,9 @@ int main(int argc, char **argv)
 
 	Texture2D circle = make_circle_texture(256);
 
+	int fastest = 0;
+	Spd *spd = calloc(sizeof(Spd), pop_count);
+
 	while (running && !WindowShouldClose())
 		{
 
@@ -103,6 +138,11 @@ int main(int argc, char **argv)
 			{
 			Vector2 delta = GetMouseDelta();
 			camera_pan(&camera, uipars, delta.x, delta.y);
+			}
+		if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT))
+			{
+			Geometry *sh = &geom[animals[fastest].body];
+			camera_zoom_to(&camera, uipars, sh->x, sh->y);
 			}
 
 		float wheel = GetMouseWheelMove();
@@ -112,14 +152,12 @@ int main(int argc, char **argv)
 			camera_zoom_at(&camera, uipars, mouse.x, mouse.y, wheel);
 			}
 
-		// replace_accum += (double)dt;
-
+		now_sim = bench_now();
 		if (t % 3 == 0)
 			{
 			sim_step_animals(animals, pop_count, shapes, t);
 			}
 
-		now_sim = bench_now();
 		sim_step(shapes, geom, shape_count, &fluid, 1 / 60.0, 3);
 		sim_dt = bench_now() - now_sim;
 		sim_t += sim_dt;
@@ -143,6 +181,10 @@ int main(int argc, char **argv)
 			printf("render: %g\n", render_t / render_count);
 			render_t = 0;
 			render_count = 0;
+
+			float max_v = record_speed(animals, pop_count, geom, spd, &fastest);
+
+			printf("fastest: %g\n", max_v);
 			}
 		EndMode2D();
 		EndDrawing();

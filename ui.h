@@ -16,3 +16,5 @@ void camera_pan(Camera2D *camera, UIParams pars, float dx_screen,
                 float dy_screen);
 void camera_zoom_at(Camera2D *camera, UIParams pars, float screen_x,
                     float screen_y, float wheel);
+void camera_zoom_to(Camera2D *camera, UIParams pars, float world_x,
+                    float world_y);

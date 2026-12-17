@@ -55,19 +55,15 @@ void camera_zoom_at(Camera2D *camera, UIParams pars, float screen_x,
 	camera->target.x = world_x - mx / new_zoom;
 	camera->target.y = world_y - my / new_zoom;
 	camera_clamp(camera, pars);
+	}
 
-	/*if (wheel == 0.0f)
-	    {
-	    return;
-	    }
+void camera_zoom_to(Camera2D *camera, UIParams pars, float world_x,
+                    float world_y)
+	{
+	float new_zoom = pars.zoom_max;
 
-	float world_x = camera->target.x + screen_x / camera->zoom;
-	float world_y = camera->target.y + screen_y / camera->zoom;
-
-	camera->zoom =
-	    clampf(camera->zoom * powf(1.1f, wheel), pars.zoom_min, pars.zoom_max);
-
-	camera->target.x = world_x - screen_x / camera->zoom;
-	camera->target.y = world_y - screen_y / camera->zoom;
-	camera_clamp(camera, pars);*/
+	camera->zoom = new_zoom;
+	camera->target.x = world_x;
+	camera->target.y = world_y;
+	camera_clamp(camera, pars);
 	}

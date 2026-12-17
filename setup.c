@@ -62,8 +62,8 @@ Animal create_rnd_animal(int idx, int size)
 	return (Animal){.body = idx,
 	                .size = size,
 	                .energy = 1,
-	                .amplitude_t = zrand_f64() * 3,
-	                .amplitude_b = zrand_f64() * 3,
+	                .amplitude_t = zrand_f64() * 5,
+	                .amplitude_b = zrand_f64() * 5,
 	                .period_t = zrand_f64() * 20,
 	                .period_b = zrand_f64() * 20};
 	}
