@@ -128,6 +128,8 @@ int main(int argc, char **argv)
 
 	Texture2D circle = make_circle_texture(256);
 
+	int speedup = 5;
+
 	int fastest = 0;
 	Spd *spd = calloc(sizeof(Spd), pop_count);
 
@@ -158,7 +160,10 @@ int main(int argc, char **argv)
 			sim_step_animals(animals, pop_count, shapes, t);
 			}
 
-		sim_step(shapes, geom, shape_count, &fluid, 1 / 60.0, 3);
+		for (int s = 0; s < speedup; s++)
+			{
+			sim_step(shapes, geom, shape_count, &fluid, 0.01, 3);
+			}
 		sim_dt = bench_now() - now_sim;
 		sim_t += sim_dt;
 		if (sim_count++ >= MEASURE_C)
@@ -166,6 +171,9 @@ int main(int argc, char **argv)
 			printf("sim: %g\n", sim_t / sim_count);
 			sim_t = 0;
 			sim_count = 0;
+			float max_v = record_speed(animals, pop_count, geom, spd, &fastest);
+
+			printf("fastest: %g\n", max_v);
 			}
 		//		printf(".");
 
@@ -181,10 +189,6 @@ int main(int argc, char **argv)
 			printf("render: %g\n", render_t / render_count);
 			render_t = 0;
 			render_count = 0;
-
-			float max_v = record_speed(animals, pop_count, geom, spd, &fastest);
-
-			printf("fastest: %g\n", max_v);
 			}
 		EndMode2D();
 		EndDrawing();

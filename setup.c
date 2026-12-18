@@ -25,10 +25,10 @@ static ShapeDesc create_rnd_shape(int parent_idx, int maxx, int maxy)
 		}
 
 	shape.geom.angle = zrand_f64() * 2 * M_PI;
-	shape.parent_anchor_x = zrand_f64();
-	shape.parent_anchor_y = zrand_f64();
-	shape.child_hinge_x = zrand_f64();
-	shape.child_hinge_y = zrand_f64();
+	shape.parent_anchor_x = 2 * (zrand_f64() - 0.5);
+	shape.parent_anchor_y = 2 * (zrand_f64() - 0.5);
+	shape.child_hinge_x = 2 * (zrand_f64() - 0.5);
+	shape.child_hinge_y = 2 * (zrand_f64() - 0.5);
 
 	shape.rest_angle = zrand_f64() * 2 * M_PI;
 	shape.target_angle = zrand_f64() * 2 * M_PI;
@@ -75,7 +75,7 @@ void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom,
 	int sizes[n];
 	for (int i = 0; i < n; i++)
 		{
-		sizes[i] = zrand_range(2, 5);
+		sizes[i] = zrand_range(2, 7);
 		sum += sizes[i];
 		}
 
@@ -85,7 +85,7 @@ void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom,
 	*geom = calloc(sizeof(Geometry), sum);
 	*animals = calloc(sizeof(Animal), n);
 
-	ShapeDesc tmp[6];
+	ShapeDesc tmp[7];
 
 	int idx = 0;
 	for (int i = 0; i < n; i++)
