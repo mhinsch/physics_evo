@@ -191,13 +191,13 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 			parent_g := &geom[b.parent_idx]
 
 			rel_angle := g.angle - parent_g.angle
-			if rel_angle > 3.14159265
+			if rel_angle > math.PI
 			{
-				rel_angle -= 6.2831853
+				rel_angle -= math.TAU
 			}
-			else if rel_angle < -3.14159265
+			else if rel_angle < -math.PI
 			{
-				rel_angle += 6.2831853
+				rel_angle += math.TAU
 			}
 			angle_err := wrap_angle(b.action + b.target_angle - rel_angle)
 			rel_omega := b.omega - parent_b.omega
@@ -294,8 +294,7 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		g.x += b.vx * dt
 		g.y += b.vy * dt
 		g.angle = wrap_angle(g.angle + b.omega * dt)
-		g.cos_angle = math.cos_f32(g.angle)
-		g.sin_angle = math.sin_f32(g.angle)
+		g.sin_angle, g.cos_angle = math.sincos_f32(g.angle)
 
 		/* Refresh hinge anchors once for the positional projection pass. */
 		if b.parent_idx >= 0
