@@ -294,7 +294,8 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		g.x += b.vx * dt
 		g.y += b.vy * dt
 		g.angle = wrap_angle(g.angle + b.omega * dt)
-		g.sin_angle, g.cos_angle = math.sincos_f32(g.angle)
+		g.cos_angle = math.cos_f32(g.angle)
+		g.sin_angle = math.sin_f32(g.angle)
 
 		/* Refresh hinge anchors once for the positional projection pass. */
 		if b.parent_idx >= 0
