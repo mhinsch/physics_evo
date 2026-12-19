@@ -130,9 +130,6 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		return
 	}
 
-	border_x := f32(0) //fluid.max_x / 40
-	border_y := f32(0) //fluid.max_y / 40
-
 	drag_tangent_coeff := 0.5 * fluid.density * fluid.drag_tangent
 	drag_normal_coeff := 0.5 * fluid.density * fluid.drag_normal
 	rot_drag_coeff := fluid.rot_drag * fluid.density
@@ -148,13 +145,13 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		b.fy = b.mass * fluid.gy
 		switch
 		{
-		case g.x < border_x:
+		case g.x < 0:
 			b.fx += b.mass * 10.0
-		case g.y < border_y:
+		case g.y < 0:
 			b.fy += b.mass * 10.0
-		case g.x > fluid.max_x - border_x:
+		case g.x > fluid.max_x:
 			b.fx -= b.mass * 10.0
-		case g.y > fluid.max_y - border_y:
+		case g.y > fluid.max_y:
 			b.fy -= b.mass * 10.0
 		}
 		b.torque = 0.0

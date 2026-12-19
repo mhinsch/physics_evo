@@ -83,7 +83,7 @@ create_ini_pop :: proc(
 	sizes := make([]int, n)
 	defer delete(sizes)
 
-	n_eels := 0 //min(5000, n)
+	n_eels := 50 //min(5000, n)
 
 	for i in 0 ..< n_eels
 	{
