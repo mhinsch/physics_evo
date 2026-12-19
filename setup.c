@@ -62,10 +62,10 @@ Animal create_rnd_animal(int idx, int size)
 	return (Animal){.body = idx,
 	                .size = size,
 	                .energy = 1,
-	                .amplitude_t = zrand_f64() * 5,
-	                .amplitude_b = zrand_f64() * 5,
+	                .amplitude_t = zrand_f64() * 3,
+	                .amplitude_b = zrand_f64() * 3,
 	                .period_t = zrand_f64() * 20,
-	                .period_b = zrand_f64() * 20};
+	                .period_b = zrand_f64() * 10};
 	}
 
 void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom,
@@ -93,7 +93,8 @@ void create_ini_pop(int n, int *count, Shape2D **shapes, Geometry **geom,
 		tmp[0] = create_rnd_shape(-1, maxx, maxy);
 		for (int b = 1; b < sizes[i]; b++)
 			{
-			tmp[b] = create_rnd_shape(b - 1, maxx, maxy);
+			// tmp[b] = create_rnd_shape(b - 1, maxx, maxy);
+			tmp[b] = create_rnd_shape(zrand_range(0, b - 1), maxx, maxy);
 			}
 		shapes_from_desc(tmp, sizes[i], *shapes + idx, *geom + idx, idx);
 		(*animals)[i] = create_rnd_animal(idx, sizes[i]);

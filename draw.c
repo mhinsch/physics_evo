@@ -124,7 +124,7 @@ void draw_bodies_fast(const Geometry *shapes, const Color *colors, int count,
 
 		/* Circle texture was drawn with radius ~0.45 * size; scale dst slightly
 		 * so radius matches */
-		float draw_r = r / 0.45f;
+		float draw_r = r / (2 * 0.45f);
 		Rectangle dst = {b->x, b->y, draw_r * 2.0f, draw_r * 2.0f};
 		Vector2 origin = {draw_r, draw_r};
 		// DrawTexturePro(circle_tex, src, dst, origin, b->angle * RAD2DEG,
