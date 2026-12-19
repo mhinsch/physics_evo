@@ -129,7 +129,10 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 	drag_normal_coeff := 0.5 * fluid.density * fluid.drag_normal
 	rot_drag_coeff := fluid.rot_drag * fluid.density
 
-	/* 1. Clear forces and apply gravity + anisotropic 2D fluid drag */
+	/* 1. Forces + fluid drag + powered hinges.
+	 * Parents appear before children, so each parent's own torque is initialized
+	 * before any child adds its hinge reaction torque.
+	 */
 	for &b, i in shapes
 	{
 		g := &geom[i]
@@ -176,37 +179,29 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 
 		/* Rotational fluid damping */
 		b.torque -= rot_drag_coeff * b.span_sq * b.omega * abs(b.omega)
+
+		/* Powered & elastic hinge torque. */
+		if b.parent_idx >= 0
+		{
+			parent_b := &shapes[b.parent_idx]
+			parent_g := &geom[b.parent_idx]
+
+			rel_angle := wrap_angle(g.angle - parent_g.angle)
+			angle_err := wrap_angle(b.action + b.target_angle - rel_angle)
+			rel_omega := b.omega - parent_b.omega
+
+			hinge_torque := b.elasticity * angle_err - b.damping * rel_omega
+			if b.motor_force > 0.0
+			{
+				hinge_torque = clamp(hinge_torque, -b.motor_force, b.motor_force)
+			}
+
+			b.torque += hinge_torque
+			parent_b.torque -= hinge_torque
+		}
 	}
 
-	/* 2. Powered & elastic hinges (bottom-up for parent reaction torque) */
-	for i := len(shapes) - 1; i >= 0; i -= 1
-	{
-		child_b := &shapes[i]
-		child_g := &geom[i]
-		if child_b.parent_idx < 0
-		{
-			continue
-		}
-
-		parent_b := &shapes[child_b.parent_idx]
-		parent_g := &geom[child_b.parent_idx]
-
-		rel_angle := wrap_angle(child_g.angle - parent_g.angle)
-		angle_err := wrap_angle(child_b.action + child_b.target_angle - rel_angle)
-		rel_omega := child_b.omega - parent_b.omega
-
-		/* Spring-damper motor torque */
-		hinge_torque := child_b.elasticity * angle_err - child_b.damping * rel_omega
-		if child_b.motor_force > 0.0
-		{
-			hinge_torque = clamp(hinge_torque, -child_b.motor_force, child_b.motor_force)
-		}
-
-		child_b.torque += hinge_torque
-		parent_b.torque -= hinge_torque
-	}
-
-	/* 3. Semi-implicit Euler velocity integration and hinge setup */
+	/* 2. Semi-implicit Euler velocity integration and hinge setup */
 	for &b, i in shapes
 	{
 		b.vx += b.fx * b.inv_mass * dt
