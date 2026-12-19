@@ -122,6 +122,7 @@ shapes_from_desc :: proc(
 		{
 			b.inv_inertia = 0.0
 		}
+		b.span_sq = b.span * b.span
 
 		g^ = d.geom
 		b.parent_idx = d.parent_idx
@@ -180,6 +181,9 @@ shapes_from_desc :: proc(
 			g.x = jx - cox
 			g.y = jy - coy
 		}
+
+		g.cos_angle = math.cos_f32(g.angle)
+		g.sin_angle = math.sin_f32(g.angle)
 	}
 
 	return count

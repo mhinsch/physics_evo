@@ -1,7 +1,6 @@
 package main
 
 import "core:c"
-import "core:math"
 import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 
@@ -19,10 +18,8 @@ make_circle_texture :: proc(size: int) -> rl.Texture2D
 	return tex
 }
 
-to_world :: proc(bx, by: f32, ang: f32, lx, ly: f32) -> rl.Vector2
+to_world :: proc(bx, by: f32, c, s: f32, lx, ly: f32) -> rl.Vector2
 {
-	c := math.cos_f32(ang)
-	s := math.sin_f32(ang)
 	return rl.Vector2{bx + c * lx - s * ly, by + s * lx + c * ly}
 }
 
@@ -75,10 +72,10 @@ draw_bodies_fast :: proc(
 		{
 			hw := b.geom.rect.w * 0.5
 			hh := b.geom.rect.h * 0.5
-			p0 := to_world(b.x, b.y, b.angle, -hw, -hh)
-			p1 := to_world(b.x, b.y, b.angle, hw, -hh)
-			p2 := to_world(b.x, b.y, b.angle, hw, hh)
-			p3 := to_world(b.x, b.y, b.angle, -hw, hh)
+			p0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -hw, -hh)
+			p1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, hw, -hh)
+			p2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, hw, hh)
+			p3 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -hw, hh)
 
 			rlgl.Vertex2f(p0.x, p0.y)
 			rlgl.Vertex2f(p1.x, p1.y)
@@ -92,9 +89,9 @@ draw_bodies_fast :: proc(
 			/* Local vertices relative to centroid (base/3, height/3) */
 			cx := b.geom.tri.base / 3.0
 			cy := b.geom.tri.height / 3.0
-			v0 := to_world(b.x, b.y, b.angle, -cx, -cy)
-			v1 := to_world(b.x, b.y, b.angle, b.geom.tri.base - cx, -cy)
-			v2 := to_world(b.x, b.y, b.angle, -cx, b.geom.tri.height - cy)
+			v0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -cx, -cy)
+			v1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, b.geom.tri.base - cx, -cy)
+			v2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -cx, b.geom.tri.height - cy)
 
 			rlgl.Vertex2f(v0.x, v0.y)
 			rlgl.Vertex2f(v1.x, v1.y)

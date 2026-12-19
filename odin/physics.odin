@@ -34,10 +34,12 @@ Shape_Geometry_Data :: struct #raw_union
 
 Geometry :: struct
 {
-	type:  ShapeType,
-	angle: f32, /* World orientation in radians */
-	x, y:  f32, /* Center of mass in world space */
-	geom:  Shape_Geometry_Data,
+	type:      ShapeType,
+	angle:     f32, /* World orientation in radians */
+	cos_angle: f32,
+	sin_angle: f32,
+	x, y:      f32, /* Center of mass in world space */
+	geom:      Shape_Geometry_Data,
 }
 
 Shape2D :: struct
@@ -48,15 +50,17 @@ Shape2D :: struct
 	inv_inertia:                      f32,
 	area:                             f32, /* Used for fluid drag scaling */
 	span:                             f32, /* Characteristic length for rotational drag */
+	span_sq:                          f32,
 
 	/* Local anchor on parent (relative to parent CoM) and vector from hinge
 	 * to child CoM */
 	parent_anchor_x, parent_anchor_y: f32,
 	local_offset_x, local_offset_y:   f32,
 
-	/* Rotated hinge anchor vectors cached for the velocity solver */
+	/* Rotated hinge anchor vectors and mass weights cached for solver passes */
 	hinge_ax, hinge_ay:               f32,
 	hinge_bx, hinge_by:               f32,
+	hinge_wp, hinge_wc:               f32,
 
 	/* Hinge state & controls (unused on root where parent_idx < 0) */
 	parent_idx:                       int,
@@ -104,10 +108,8 @@ wrap_angle :: proc(a: f32) -> f32
 	return x
 }
 
-rot2d :: proc(x, y, ang: f32) -> (ox, oy: f32)
+rot2d_cached :: proc(x, y, c, s: f32) -> (ox, oy: f32)
 {
-	c := math.cos_f32(ang)
-	s := math.sin_f32(ang)
 	return c * x - s * y, s * x + c * y
 }
 
@@ -122,6 +124,10 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 
 	border_x := f32(0) //fluid.max_x / 40
 	border_y := f32(0) //fluid.max_y / 40
+
+	drag_tangent_coeff := 0.5 * fluid.density * fluid.drag_tangent
+	drag_normal_coeff := 0.5 * fluid.density * fluid.drag_normal
+	rot_drag_coeff := fluid.rot_drag * fluid.density
 
 	/* 1. Clear forces and apply gravity + anisotropic 2D fluid drag */
 	for &b, i in shapes
@@ -150,14 +156,8 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		if speed_sq > 1e-8 && b.area > 0.0
 		{
 			speed := math.sqrt_f32(speed_sq)
-			/*vx_n := rvx / speed
-			vy_n := rvy / speed
-			_ = vx_n
-			_ = vy_n
-*/
-			/* Body's forward/heading unit vector */
-			hx := math.cos_f32(g.angle)
-			hy := math.sin_f32(g.angle)
+			hx := g.cos_angle
+			hy := g.sin_angle
 
 			/* Component of velocity along heading (tangent) vs perpendicular
 			 * (normal)
@@ -165,9 +165,9 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 			v_tan := rvx * hx + rvy * hy
 			v_nor := -rvx * hy + rvy * hx
 
-			q := 0.5 * fluid.density * b.area * speed
-			f_tan := -fluid.drag_tangent * q * v_tan
-			f_nor := -fluid.drag_normal * q * v_nor
+			force_scale := b.area * speed
+			f_tan := -drag_tangent_coeff * force_scale * v_tan
+			f_nor := -drag_normal_coeff * force_scale * v_nor
 
 			/* Convert back to world frame: f = f_tan * h + f_nor * perp(h) */
 			b.fx += f_tan * hx - f_nor * hy
@@ -175,7 +175,7 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		}
 
 		/* Rotational fluid damping */
-		b.torque -= fluid.rot_drag * fluid.density * b.span * b.span * b.omega * abs(b.omega)
+		b.torque -= rot_drag_coeff * b.span_sq * b.omega * abs(b.omega)
 	}
 
 	/* 2. Powered & elastic hinges (bottom-up for parent reaction torque) */
@@ -206,36 +206,56 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		parent_b.torque -= hinge_torque
 	}
 
-	/* 3. Semi-implicit Euler velocity integration */
+	/* 3. Semi-implicit Euler velocity integration and hinge setup */
 	for &b, i in shapes
 	{
 		b.vx += b.fx * b.inv_mass * dt
 		b.vy += b.fy * b.inv_mass * dt
 		b.omega += b.torque * b.inv_inertia * dt
+
+		if b.parent_idx >= 0
+		{
+			parent_b := &shapes[b.parent_idx]
+			parent_g := &geom[b.parent_idx]
+			g := &geom[i]
+
+			pax, pay := rot2d_cached(
+				b.parent_anchor_x,
+				b.parent_anchor_y,
+				parent_g.cos_angle,
+				parent_g.sin_angle,
+			)
+			cbx, cby := rot2d_cached(
+				-b.local_offset_x,
+				-b.local_offset_y,
+				g.cos_angle,
+				g.sin_angle,
+			)
+			b.hinge_ax = pax
+			b.hinge_ay = pay
+			b.hinge_bx = cbx
+			b.hinge_by = cby
+
+			w_p := parent_b.inv_mass
+			w_c := b.inv_mass
+			w_sum := w_p + w_c
+			if w_sum > 0.0
+			{
+				b.hinge_wp = w_p / w_sum
+				b.hinge_wc = w_c / w_sum
+			}
+			else
+			{
+				b.hinge_wp = 0.0
+				b.hinge_wc = 0.0
+			}
+		}
 	}
 
 	/* 4. Velocity-level hinge constraint solver.
 	 * Each hinge transmits equal-and-opposite impulses so fluid drag is applied
 	 * once per shape while momentum is transferred properly through the body.
 	 */
-	for i := 0; i < len(shapes); i += 1
-	{
-		child_b := &shapes[i]
-		if child_b.parent_idx < 0
-		{
-			continue
-		}
-		parent_g := &geom[child_b.parent_idx]
-		child_g := &geom[i]
-
-		pax, pay := rot2d(child_b.parent_anchor_x, child_b.parent_anchor_y, parent_g.angle)
-		cbx, cby := rot2d(-child_b.local_offset_x, -child_b.local_offset_y, child_g.angle)
-		child_b.hinge_ax = pax
-		child_b.hinge_ay = pay
-		child_b.hinge_bx = cbx
-		child_b.hinge_by = cby
-	}
-
 	vel_iters := max(2, pos_iters)
 	for iter := 0; iter < vel_iters; iter += 1
 	{
@@ -305,6 +325,30 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		g.x += b.vx * dt
 		g.y += b.vy * dt
 		g.angle = wrap_angle(g.angle + b.omega * dt)
+		g.cos_angle = math.cos_f32(g.angle)
+		g.sin_angle = math.sin_f32(g.angle)
+
+		/* Refresh hinge anchors once for the positional projection pass. */
+		if b.parent_idx >= 0
+		{
+			parent_g := &geom[b.parent_idx]
+			pax, pay := rot2d_cached(
+				b.parent_anchor_x,
+				b.parent_anchor_y,
+				parent_g.cos_angle,
+				parent_g.sin_angle,
+			)
+			cbx, cby := rot2d_cached(
+				-b.local_offset_x,
+				-b.local_offset_y,
+				g.cos_angle,
+				g.sin_angle,
+			)
+			b.hinge_ax = pax
+			b.hinge_ay = pay
+			b.hinge_bx = cbx
+			b.hinge_by = cby
+		}
 	}
 
 	/* 6. Fast positional hinge projection (top-down, no inter-body collision)
@@ -313,41 +357,35 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 	{
 		for &child_b, i in shapes
 		{
-			child_g := &geom[i]
 			if child_b.parent_idx < 0
 			{
 				continue
 			}
 
-			parent_b := &shapes[child_b.parent_idx]
 			parent_g := &geom[child_b.parent_idx]
+			child_g := &geom[i]
 
 			/* World hinge pivot from parent */
-			pax, pay := rot2d(child_b.parent_anchor_x, child_b.parent_anchor_y, parent_g.angle)
-			jx := parent_g.x + pax
-			jy := parent_g.y + pay
+			jx := parent_g.x + child_b.hinge_ax
+			jy := parent_g.y + child_b.hinge_ay
 
 			/* Child's hinge pivot in world space */
-			cox, coy := rot2d(-child_b.local_offset_x, -child_b.local_offset_y, child_g.angle)
-			cx := child_g.x + cox
-			cy := child_g.y + coy
+			cx := child_g.x + child_b.hinge_bx
+			cy := child_g.y + child_b.hinge_by
 
 			err_x := jx - cx
 			err_y := jy - cy
 
-			w_p := parent_b.inv_mass
-			w_c := child_b.inv_mass
-			w_sum := w_p + w_c
-			if w_sum <= 0.0
+			if child_b.hinge_wp + child_b.hinge_wc <= 0.0
 			{
 				continue
 			}
 
 			/* Positionally snap joint error weighted by inverse mass */
-			parent_g.x -= err_x * (w_p / w_sum)
-			parent_g.y -= err_y * (w_p / w_sum)
-			child_g.x += err_x * (w_c / w_sum)
-			child_g.y += err_y * (w_c / w_sum)
+			parent_g.x -= err_x * child_b.hinge_wp
+			parent_g.y -= err_y * child_b.hinge_wp
+			child_g.x += err_x * child_b.hinge_wc
+			child_g.y += err_y * child_b.hinge_wc
 		}
 	}
 }
