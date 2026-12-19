@@ -7,6 +7,8 @@ import "core:time"
 import rl "vendor:raylib"
 
 MEASURE_C :: 100
+SIM_ANIMAL_FREQ :: 3
+SIM_POP_FREQ :: 10
 
 SIZE_SCALE_MIN :: 2.0 / 3.0
 SIZE_SCALE_MAX :: 1.5
@@ -35,34 +37,30 @@ rnd_colors :: proc(n: int) -> [dynamic]rl.Color
 	return colors
 }
 
-Spd :: struct
-{
-	x, y: f32,
-	d:    f32,
-}
-
-record_speed :: proc(animals: []Animal, geom: []Geometry, spd: []Spd, fastest: ^int) -> f32
+record_speed :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32)
 {
 	max_v := f32(0)
-	for a, i in animals
+	fastest := 0
+	mean := f32(0)
+
+	for &a, i in animals
 	{
 		g := a.body
-		if spd[i].x != 0 || spd[i].y != 0
+		if a.oldx != 0 || a.oldy != 0
 		{
-			dx := geom[g].x - spd[i].x
-			dy := geom[g].y - spd[i].y
-			spd[i].d = math.sqrt_f32(dx * dx + dy * dy)
-			if spd[i].d > max_v
+			dx := geom[g].x - a.oldx
+			dy := geom[g].y - a.oldy
+			a.d = math.sqrt_f32(dx * dx + dy * dy) / f32(a.age)
+			mean += a.d
+			if a.d > max_v
 			{
-				max_v = spd[i].d
-				fastest^ = i
+				max_v = a.d
+				fastest = i
 			}
 		}
-		spd[i].x = geom[g].x
-		spd[i].y = geom[g].y
 	}
 
-	return max_v
+	return fastest, max_v, mean / f32(len(animals))
 }
 
 main :: proc()
@@ -117,6 +115,8 @@ main :: proc()
 		gy           = 0,
 		flow_vx      = 0.0,
 		flow_vy      = 0.0,
+		max_x        = f32(uipars.world_w),
+		max_y        = f32(uipars.world_h),
 	}
 
 	circle := make_circle_texture(256)
@@ -124,7 +124,13 @@ main :: proc()
 	speedup := 5
 
 	fastest := 0
-	spd := make([dynamic]Spd, pop_count)
+	fastest_x := f32(0)
+	fastest_y := f32(0)
+	max_v := f32(0)
+	mean_v := f32(0)
+
+	n_repr := 0
+	n_died := 0
 
 	for !rl.WindowShouldClose()
 	{
@@ -135,8 +141,7 @@ main :: proc()
 		}
 		if rl.IsMouseButtonDown(.RIGHT)
 		{
-			sh := &geom[animals[fastest].body]
-			camera_zoom_to(&camera, uipars, sh.x, sh.y)
+			camera_zoom_to(&camera, uipars, fastest_x, fastest_y)
 		}
 
 		wheel := rl.GetMouseWheelMove()
@@ -147,14 +152,21 @@ main :: proc()
 		}
 
 		now_sim = bench_now()
-		if t % 3 == 0
+		if t % SIM_ANIMAL_FREQ == 0
 		{
-			sim_step_animals(animals[:], shapes[:], t)
+			sim_step_animals(animals[:], shapes[:], t, mean_v)
+		}
+
+		if t % SIM_POP_FREQ == 0
+		{
+			n_m, n_p := pop_sim_step(&animals, &shapes, &geom)
+			n_died += n_m
+			n_repr += n_p
 		}
 
 		for s in 0 ..< speedup
 		{
-			sim_step(shapes[:], geom[:], shape_count, &fluid, 0.01, 3)
+			sim_step(shapes[:], geom[:], &fluid, 0.01, 3)
 		}
 		sim_dt = bench_now() - now_sim
 		sim_t += sim_dt
@@ -164,8 +176,13 @@ main :: proc()
 			fmt.printf("sim: %g\n", sim_t / f64(sim_count))
 			sim_t = 0
 			sim_count = 0
-			max_v := record_speed(animals[:], geom[:], spd[:], &fastest)
+			fastest, max_v, mean_v = record_speed(animals[:], geom[:])
 			fmt.printf("fastest: %g\n", max_v)
+			fmt.printf("pop: %d -%d, +%d\n", len(animals), n_died, n_repr)
+			n_repr = 0
+			n_died = 0
+			fastest_x = geom[animals[fastest].body].x
+			fastest_y = geom[animals[fastest].body].y
 		}
 		sim_count += 1
 
