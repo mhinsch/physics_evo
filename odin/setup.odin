@@ -58,7 +58,8 @@ create_rnd_animal :: proc(idx: int, size: int) -> Animal
 	return Animal {
 		body = idx,
 		size = size,
-		energy = 1,
+		energy = 50,
+		age = 1,
 		amplitude_t = f32(rnd_f64() * 3),
 		amplitude_b = f32(rnd_f64() * 3),
 		period_t = f32(rnd_f64() * 20),
@@ -81,7 +82,16 @@ create_ini_pop :: proc(
 	sum := 0
 	sizes := make([]int, n)
 	defer delete(sizes)
-	for i in 0 ..< n
+
+	n_eels := 0 //min(5000, n)
+
+	for i in 0 ..< n_eels
+	{
+		sizes[i] = EEL_SHAPE_COUNT
+		sum += sizes[i]
+	}
+
+	for i in n_eels ..< n
 	{
 		sizes[i] = int(rnd_range(2, max_size))
 		sum += sizes[i]
@@ -97,7 +107,13 @@ create_ini_pop :: proc(
 	defer delete(tmp)
 
 	idx := 0
-	for i in 0 ..< n
+	for i in 0 ..< n_eels
+	{
+		make_eel(animals[:], shapes[:], geom[:], i, idx, rnd_f32() * 1000, rnd_f32() * 1000)
+		idx += EEL_SHAPE_COUNT
+	}
+
+	for i in n_eels ..< n
 	{
 		tmp[0] = create_rnd_shape(-1, maxx, maxy)
 		for b in 1 ..< sizes[i]
@@ -112,6 +128,8 @@ create_ini_pop :: proc(
 			idx,
 		)
 		animals[i] = create_rnd_animal(idx, sizes[i])
+		animals[i].oldx = geom[idx].x
+		animals[i].oldy = geom[idx].y
 		idx += sizes[i]
 	}
 
