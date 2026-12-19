@@ -64,7 +64,6 @@ Shape2D :: struct
 
 	/* Hinge state & controls (unused on root where parent_idx < 0) */
 	parent_idx:                       int,
-	rest_angle:                       f32, /* Relative angle offset (child_angle - parent_angle) */
 	target_angle:                     f32, /* Desired relative angle */
 	motor_force:                      f32, /* Max torque / drive strength */
 	elasticity:                       f32, /* Angular spring stiffness (k) */

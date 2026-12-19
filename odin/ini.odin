@@ -126,7 +126,6 @@ shapes_from_desc :: proc(
 
 		g^ = d.geom
 		b.parent_idx = d.parent_idx
-		b.rest_angle = d.rest_angle
 		b.target_angle = d.target_angle
 		b.motor_force = d.motor_force
 		b.elasticity = d.elasticity
