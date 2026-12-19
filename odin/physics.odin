@@ -97,13 +97,21 @@ Fluid2D :: struct
 wrap_angle :: proc(a: f32) -> f32
 {
 	x := a
-	for x > 3.14159265
+	if x > 3.14159265
 	{
 		x -= 6.2831853
+		if x > 3.14159265
+		{
+			x = math.remainder_f32(x, 6.2831853)
+		}
 	}
-	for x < -3.14159265
+	else if x < -3.14159265
 	{
 		x += 6.2831853
+		if x < -3.14159265
+		{
+			x = math.remainder_f32(x, 6.2831853)
+		}
 	}
 	return x
 }
@@ -186,7 +194,15 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 			parent_b := &shapes[b.parent_idx]
 			parent_g := &geom[b.parent_idx]
 
-			rel_angle := wrap_angle(g.angle - parent_g.angle)
+			rel_angle := g.angle - parent_g.angle
+			if rel_angle > 3.14159265
+			{
+				rel_angle -= 6.2831853
+			}
+			else if rel_angle < -3.14159265
+			{
+				rel_angle += 6.2831853
+			}
 			angle_err := wrap_angle(b.action + b.target_angle - rel_angle)
 			rel_omega := b.omega - parent_b.omega
 
@@ -201,50 +217,12 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		}
 	}
 
-	/* 2. Semi-implicit Euler velocity integration and hinge setup */
-	for &b, i in shapes
+	/* 2. Semi-implicit Euler velocity integration */
+	for &b in shapes
 	{
 		b.vx += b.fx * b.inv_mass * dt
 		b.vy += b.fy * b.inv_mass * dt
 		b.omega += b.torque * b.inv_inertia * dt
-
-		if b.parent_idx >= 0
-		{
-			parent_b := &shapes[b.parent_idx]
-			parent_g := &geom[b.parent_idx]
-			g := &geom[i]
-
-			pax, pay := rot2d_cached(
-				b.parent_anchor_x,
-				b.parent_anchor_y,
-				parent_g.cos_angle,
-				parent_g.sin_angle,
-			)
-			cbx, cby := rot2d_cached(
-				-b.local_offset_x,
-				-b.local_offset_y,
-				g.cos_angle,
-				g.sin_angle,
-			)
-			b.hinge_ax = pax
-			b.hinge_ay = pay
-			b.hinge_bx = cbx
-			b.hinge_by = cby
-
-			w_p := parent_b.inv_mass
-			w_c := b.inv_mass
-			w_sum := w_p + w_c
-			if w_sum > 0.0
-			{
-				b.hinge_wp = w_p / w_sum
-				b.hinge_wc = w_c / w_sum
-			}
-			else
-			{
-				b.hinge_wp = 0.0
-				b.hinge_wc = 0.0
-			}
-		}
 	}
 
 	/* 4. Velocity-level hinge constraint solver.

@@ -184,6 +184,52 @@ shapes_from_desc :: proc(
 
 		g.cos_angle = math.cos_f32(g.angle)
 		g.sin_angle = math.sin_f32(g.angle)
+
+		if b.parent_idx >= 0
+		{
+			parent_b := &out_bodies[d.parent_idx]
+			parent_g := &out_geom[d.parent_idx]
+
+			pax, pay := rot2d_cached(
+				b.parent_anchor_x,
+				b.parent_anchor_y,
+				parent_g.cos_angle,
+				parent_g.sin_angle,
+			)
+			cbx, cby := rot2d_cached(
+				-b.local_offset_x,
+				-b.local_offset_y,
+				g.cos_angle,
+				g.sin_angle,
+			)
+			b.hinge_ax = pax
+			b.hinge_ay = pay
+			b.hinge_bx = cbx
+			b.hinge_by = cby
+
+			w_p := parent_b.inv_mass
+			w_c := b.inv_mass
+			w_sum := w_p + w_c
+			if w_sum > 0.0
+			{
+				b.hinge_wp = w_p / w_sum
+				b.hinge_wc = w_c / w_sum
+			}
+			else
+			{
+				b.hinge_wp = 0.0
+				b.hinge_wc = 0.0
+			}
+		}
+		else
+		{
+			b.hinge_ax = 0.0
+			b.hinge_ay = 0.0
+			b.hinge_bx = 0.0
+			b.hinge_by = 0.0
+			b.hinge_wp = 0.0
+			b.hinge_wc = 0.0
+		}
 	}
 
 	return count
