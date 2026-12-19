@@ -106,6 +106,22 @@ shapes_from_desc :: proc(
 
 		com_x, com_y: f32
 		compute_shape_props(d, &b.area, &b.mass, &b.inertia, &b.span, &com_x, &com_y)
+		if b.mass > 0.0
+		{
+			b.inv_mass = 1.0 / b.mass
+		}
+		else
+		{
+			b.inv_mass = 0.0
+		}
+		if b.inertia > 0.0
+		{
+			b.inv_inertia = 1.0 / b.inertia
+		}
+		else
+		{
+			b.inv_inertia = 0.0
+		}
 
 		g^ = d.geom
 		b.parent_idx = d.parent_idx
@@ -114,7 +130,7 @@ shapes_from_desc :: proc(
 		b.motor_force = d.motor_force
 		b.elasticity = d.elasticity
 		b.damping = d.damping
-		b.action = 1.0
+		b.action = 0.0
 
 		b.vx = 0.0
 		b.vy = 0.0

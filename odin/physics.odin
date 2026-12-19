@@ -44,6 +44,8 @@ Shape2D :: struct
 {
 	mass:                             f32,
 	inertia:                          f32,
+	inv_mass:                         f32,
+	inv_inertia:                      f32,
 	area:                             f32, /* Used for fluid drag scaling */
 	span:                             f32, /* Characteristic length for rotational drag */
 
@@ -51,6 +53,10 @@ Shape2D :: struct
 	 * to child CoM */
 	parent_anchor_x, parent_anchor_y: f32,
 	local_offset_x, local_offset_y:   f32,
+
+	/* Rotated hinge anchor vectors cached for the velocity solver */
+	hinge_ax, hinge_ay:               f32,
+	hinge_bx, hinge_by:               f32,
 
 	/* Hinge state & controls (unused on root where parent_idx < 0) */
 	parent_idx:                       int,
@@ -79,6 +85,8 @@ Fluid2D :: struct
 	gx, gy:       f32, /* Gravity / buoyancy bias */
 	flow_vx:      f32, /* Ambient fluid velocity */
 	flow_vy:      f32,
+	max_x:        f32,
+	max_y:        f32,
 }
 
 
@@ -105,27 +113,33 @@ rot2d :: proc(x, y, ang: f32) -> (ox, oy: f32)
 
 /* Assumes `bodies` is ordered topologically (parents appear before children).
  */
-sim_step :: proc(
-	shapes: []Shape2D,
-	geom: []Geometry,
-	count: int,
-	fluid: ^Fluid2D,
-	dt: f32,
-	pos_iters: int,
-)
+sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, pos_iters: int)
 {
-	if count <= 0 || dt <= 0.0
+	if len(shapes) <= 0 || dt <= 0.0
 	{
 		return
 	}
 
+	border_x := f32(0) //fluid.max_x / 40
+	border_y := f32(0) //fluid.max_y / 40
+
 	/* 1. Clear forces and apply gravity + anisotropic 2D fluid drag */
-	for i := 0; i < count; i += 1
+	for &b, i in shapes
 	{
-		b := &shapes[i]
 		g := &geom[i]
 		b.fx = b.mass * fluid.gx
 		b.fy = b.mass * fluid.gy
+		switch
+		{
+		case g.x < border_x:
+			b.fx += b.mass * 10.0
+		case g.y < border_y:
+			b.fy += b.mass * 10.0
+		case g.x > fluid.max_x - border_x:
+			b.fx -= b.mass * 10.0
+		case g.y > fluid.max_y - border_y:
+			b.fy -= b.mass * 10.0
+		}
 		b.torque = 0.0
 
 		/* Relative velocity through fluid */
@@ -136,11 +150,11 @@ sim_step :: proc(
 		if speed_sq > 1e-8 && b.area > 0.0
 		{
 			speed := math.sqrt_f32(speed_sq)
-			vx_n := rvx / speed
+			/*vx_n := rvx / speed
 			vy_n := rvy / speed
 			_ = vx_n
 			_ = vy_n
-
+*/
 			/* Body's forward/heading unit vector */
 			hx := math.cos_f32(g.angle)
 			hy := math.sin_f32(g.angle)
@@ -165,7 +179,7 @@ sim_step :: proc(
 	}
 
 	/* 2. Powered & elastic hinges (bottom-up for parent reaction torque) */
-	for i := count - 1; i >= 0; i -= 1
+	for i := len(shapes) - 1; i >= 0; i -= 1
 	{
 		child_b := &shapes[i]
 		child_g := &geom[i]
@@ -190,51 +204,115 @@ sim_step :: proc(
 
 		child_b.torque += hinge_torque
 		parent_b.torque -= hinge_torque
-
-		/* Propagate child's linear force to parent's hinge anchor for emergent
-		 * propulsion */
-		ax, ay := rot2d(child_b.parent_anchor_x, child_b.parent_anchor_y, parent_g.angle)
-		rx := (parent_g.x + ax) - parent_g.x
-		ry := (parent_g.y + ay) - parent_g.y
-		_ = child_g
-
-		parent_b.fx += child_b.fx
-		parent_b.fy += child_b.fy
-		parent_b.torque += rx * child_b.fy - ry * child_b.fx
 	}
 
 	/* 3. Semi-implicit Euler velocity integration */
-	for i := 0; i < count; i += 1
+	for &b, i in shapes
 	{
-		b := &shapes[i]
+		b.vx += b.fx * b.inv_mass * dt
+		b.vy += b.fy * b.inv_mass * dt
+		b.omega += b.torque * b.inv_inertia * dt
+	}
+
+	/* 4. Velocity-level hinge constraint solver.
+	 * Each hinge transmits equal-and-opposite impulses so fluid drag is applied
+	 * once per shape while momentum is transferred properly through the body.
+	 */
+	for i := 0; i < len(shapes); i += 1
+	{
+		child_b := &shapes[i]
+		if child_b.parent_idx < 0
+		{
+			continue
+		}
+		parent_g := &geom[child_b.parent_idx]
+		child_g := &geom[i]
+
+		pax, pay := rot2d(child_b.parent_anchor_x, child_b.parent_anchor_y, parent_g.angle)
+		cbx, cby := rot2d(-child_b.local_offset_x, -child_b.local_offset_y, child_g.angle)
+		child_b.hinge_ax = pax
+		child_b.hinge_ay = pay
+		child_b.hinge_bx = cbx
+		child_b.hinge_by = cby
+	}
+
+	vel_iters := max(2, pos_iters)
+	for iter := 0; iter < vel_iters; iter += 1
+	{
+		for i := 0; i < len(shapes); i += 1
+		{
+			child_b := &shapes[i]
+			if child_b.parent_idx < 0
+			{
+				continue
+			}
+			parent_b := &shapes[child_b.parent_idx]
+
+			inv_mA := parent_b.inv_mass
+			inv_mB := child_b.inv_mass
+			inv_IA := parent_b.inv_inertia
+			inv_IB := child_b.inv_inertia
+			rax := child_b.hinge_ax
+			ray := child_b.hinge_ay
+			rbx := child_b.hinge_bx
+			rby := child_b.hinge_by
+
+			/* Relative velocity at the shared hinge point. */
+			vax := parent_b.vx - parent_b.omega * ray
+			vay := parent_b.vy + parent_b.omega * rax
+			vbx := child_b.vx - child_b.omega * rby
+			vby := child_b.vy + child_b.omega * rbx
+			relx := vbx - vax
+			rely := vby - vay
+
+			/* Solve x constraint. */
+			kx := inv_mA + inv_mB + inv_IA * ray * ray + inv_IB * rby * rby
+			jx := f32(0.0)
+			if kx > 0.0
+			{
+				jx = -relx / kx
+				child_b.vx += inv_mB * jx
+				child_b.omega -= inv_IB * rby * jx
+				parent_b.vx -= inv_mA * jx
+				parent_b.omega += inv_IA * ray * jx
+			}
+
+			/* Recompute y relative velocity after the x impulse. */
+			vax = parent_b.vx - parent_b.omega * ray
+			vay = parent_b.vy + parent_b.omega * rax
+			vbx = child_b.vx - child_b.omega * rby
+			vby = child_b.vy + child_b.omega * rbx
+			rely = vby - vay
+
+			/* Solve y constraint. */
+			ky := inv_mA + inv_mB + inv_IA * rax * rax + inv_IB * rbx * rbx
+			jy := f32(0.0)
+			if ky > 0.0
+			{
+				jy = -rely / ky
+				child_b.vy += inv_mB * jy
+				child_b.omega += inv_IB * rbx * jy
+				parent_b.vy -= inv_mA * jy
+				parent_b.omega -= inv_IA * rax * jy
+			}
+		}
+	}
+
+	/* 5. Integrate positions using the constrained velocities. */
+	for &b, i in shapes
+	{
 		g := &geom[i]
-		inv_m := f32(0.0)
-		inv_i := f32(0.0)
-		if b.mass > 0.0
-		{
-			inv_m = 1.0 / b.mass
-		}
-		if b.inertia > 0.0
-		{
-			inv_i = 1.0 / b.inertia
-		}
-
-		b.vx += b.fx * inv_m * dt
-		b.vy += b.fy * inv_m * dt
-		b.omega += b.torque * inv_i * dt
-
 		g.x += b.vx * dt
 		g.y += b.vy * dt
 		g.angle = wrap_angle(g.angle + b.omega * dt)
 	}
 
-	/* 4. Fast positional hinge projection (top-down, no inter-body collision)
+	/* 6. Fast positional hinge projection (top-down, no inter-body collision)
 	 */
 	for iter := 0; iter < pos_iters; iter += 1
 	{
-		for i := 0; i < count; i += 1
+		for &child_b, i in shapes
 		{
-			child_b := &shapes[i]
 			child_g := &geom[i]
 			if child_b.parent_idx < 0
 			{
@@ -257,16 +335,8 @@ sim_step :: proc(
 			err_x := jx - cx
 			err_y := jy - cy
 
-			w_p := f32(0.0)
-			w_c := f32(0.0)
-			if parent_b.mass > 0.0
-			{
-				w_p = 1.0 / parent_b.mass
-			}
-			if child_b.mass > 0.0
-			{
-				w_c = 1.0 / child_b.mass
-			}
+			w_p := parent_b.inv_mass
+			w_c := child_b.inv_mass
 			w_sum := w_p + w_c
 			if w_sum <= 0.0
 			{
