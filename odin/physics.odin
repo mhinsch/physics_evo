@@ -50,7 +50,9 @@ Shape2D :: struct
 	inv_inertia:                      f32,
 	area:                             f32, /* Used for fluid drag scaling */
 	span:                             f32, /* Characteristic length for rotational drag */
-	span_sq:                          f32,
+	span_sq:                          f32, /* Geometry factor for rotational drag */
+	drag_perp_x:                      f32, /* Projected extent perpendicular to local X */
+	drag_perp_y:                      f32, /* Projected extent perpendicular to local Y */
 
 	/* Local anchor on parent (relative to parent CoM) and vector from hinge
 	 * to child CoM */
@@ -129,8 +131,9 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 		return
 	}
 
-	drag_tangent_coeff := 0.5 * fluid.density * fluid.drag_tangent
-	drag_normal_coeff := 0.5 * fluid.density * fluid.drag_normal
+	half_density := 0.5 * fluid.density
+	pressure_drag := fluid.drag_normal
+	friction_drag := fluid.drag_tangent
 	rot_drag_coeff := fluid.rot_drag * fluid.density
 
 	/* 1. Forces + fluid drag + powered hinges.
@@ -155,19 +158,23 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 			hx := geom.cos_angle
 			hy := geom.sin_angle
 
-			/* Component of velocity along heading (tangent) vs perpendicular
-			 * (normal)
-			 */
-			v_tan := rvx * hx + rvy * hy
-			v_nor := -rvx * hy + rvy * hx
+			/* Velocity components in the shape's local frame. */
+			v_local_x := rvx * hx + rvy * hy
+			v_local_y := -rvx * hy + rvy * hx
 
-			force_scale := shape.area * speed
-			f_tan := -drag_tangent_coeff * force_scale * v_tan
-			f_nor := -drag_normal_coeff * force_scale * v_nor
+			/* Pressure drag scales with projected extent perpendicular to the
+			 * motion axis; skin friction scales with surface area. */
+			q := half_density * speed
+			coeff_x := pressure_drag * shape.drag_perp_x +
+				friction_drag * shape.area
+			coeff_y := pressure_drag * shape.drag_perp_y +
+				friction_drag * shape.area
+			f_local_x := -q * coeff_x * v_local_x
+			f_local_y := -q * coeff_y * v_local_y
 
-			/* Convert back to world frame: f = f_tan * h + f_nor * perp(h) */
-			shape.fx += f_tan * hx - f_nor * hy
-			shape.fy += f_tan * hy + f_nor * hx
+			/* Rotate drag back to world space. */
+			shape.fx += f_local_x * hx - f_local_y * hy
+			shape.fy += f_local_x * hy + f_local_y * hx
 		}
 
 		/* Rotational fluid damping */

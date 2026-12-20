@@ -121,7 +121,28 @@ shape_from_desc :: proc(
 
 	shape.inv_mass = 1.0 / shape.mass
 	shape.inv_inertia = 1.0 / shape.inertia
-	shape.span_sq = shape.span * shape.span
+
+	switch desc.geom.type
+	{
+	case .SHAPE_RECT:
+		w := desc.geom.geom.rect.w
+		h := desc.geom.geom.rect.h
+		shape.drag_perp_x = h
+		shape.drag_perp_y = w
+		shape.span_sq = w * w + h * h
+	case .SHAPE_CIRCLE:
+		r := desc.geom.geom.circle.r
+		d := 2.0 * r
+		shape.drag_perp_x = d
+		shape.drag_perp_y = d
+		shape.span_sq = 4.0 * r * r
+	case .SHAPE_TRIANGLE:
+		b := desc.geom.geom.tri.base
+		h := desc.geom.geom.tri.height
+		shape.drag_perp_x = h
+		shape.drag_perp_y = b
+		shape.span_sq = b * b + h * h
+	}
 
 	geom^ = desc.geom
 	shape.parent_idx = desc.parent_idx
