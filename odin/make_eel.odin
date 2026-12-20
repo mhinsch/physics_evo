@@ -1,26 +1,12 @@
 package main
 
+import "core:math"
+
+
 EEL_SHAPE_COUNT :: 7
 
-make_eel :: proc(
-	animals: []Animal,
-	shapes: []Shape2D,
-	geom: []Geometry,
-	animal_idx: int,
-	shape_idx: int,
-	start_x, start_y: f32,
-) -> int
+make_eel :: proc(start_x, start_y: f32, idx: int) -> ([EEL_SHAPE_COUNT]ShapeDesc, Animal)
 {
-	if animal_idx < 0 || animal_idx >= len(animals)
-	{
-		return 0
-	}
-	if shape_idx < 0 ||
-	   shape_idx + EEL_SHAPE_COUNT > len(shapes) ||
-	   shape_idx + EEL_SHAPE_COUNT > len(geom)
-	{
-		return 0
-	}
 
 	length := f32(3.0)
 	eel_h := [EEL_SHAPE_COUNT]f32{1.5, 1.5, 1.4, 1.2, 1.0, 0.8, 0.6}
@@ -36,7 +22,7 @@ make_eel :: proc(
 		s.geom.geom.rect.h = eel_h[i]
 		s.geom.x = start_x - f32(i) * length
 		s.geom.y = start_y
-		s.geom.angle = 0
+		s.geom.angle = rnd_f32() * 2 * math.PI
 
 		s.parent_idx = i == 0 ? -1 : i - 1
 		if i > 0
@@ -53,24 +39,13 @@ make_eel :: proc(
 		}
 	}
 
-	shapes_from_desc(
-		descs[:],
-		shapes[shape_idx:shape_idx + EEL_SHAPE_COUNT],
-		geom[shape_idx:shape_idx + EEL_SHAPE_COUNT],
-		shape_idx,
-	)
 
-	for i in 0 ..< EEL_SHAPE_COUNT
+	animal := Animal \
 	{
-		shapes[shape_idx + i].action = 0
-	}
-
-	animals[animal_idx] = Animal \
-	{
-		body        = shape_idx,
+		body        = idx,
 		size        = EEL_SHAPE_COUNT,
-		oldx        = geom[shape_idx].x,
-		oldy        = geom[shape_idx].y,
+		oldx        = start_x,
+		oldy        = start_y,
 		energy      = 50,
 		age         = 1,
 		amplitude_t = 0.1 + rnd_f32() * 0.3,
@@ -79,5 +54,5 @@ make_eel :: proc(
 		period_b    = 1.0 + rnd_f32(),
 	}
 
-	return EEL_SHAPE_COUNT
+	return descs, animal
 }

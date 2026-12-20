@@ -1,5 +1,6 @@
 package main
 
+import "core:math"
 
 create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 {
@@ -8,7 +9,7 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 	shape := ShapeDesc{}
 
 	shape.parent_idx = parent_idx
-	shape.material_density = 1.0
+	shape.material_density = rnd_f32() * 0.4 + 0.8
 	if parent_idx < 0
 	{
 		shape.geom.x = f32(rnd_f64() * f64(maxx))
@@ -35,19 +36,27 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 	if pick < 0.3333
 	{
 		shape.geom.type = SHAPE_RECT
-		shape.geom.geom.rect.w = f32(rnd_f64() * 5 + 2)
-		shape.geom.geom.rect.h = f32(rnd_f64() * 5 + 2)
+		area := rnd_f32() * 20 + 1
+		one_side := math.sqrt(area) * math.exp_f32(-rnd_f32() * math.ln_f32(0.2))
+		pick := rnd_f32() > 0.5
+		shape.geom.geom.rect.w = pick ? one_side : area / one_side
+		shape.geom.geom.rect.h = !pick ? one_side : area / one_side
 	}
 	else if pick < 0.6666
 	{
 		shape.geom.type = SHAPE_CIRCLE
-		shape.geom.geom.circle.r = f32(rnd_f64() * 2 + 1)
+		shape.geom.geom.circle.r = rnd_f32() * 2 + 0.6
 	}
 	else
 	{
 		shape.geom.type = SHAPE_TRIANGLE
-		shape.geom.geom.tri.base = f32(rnd_f64() * 5 + 2)
-		shape.geom.geom.tri.height = f32(rnd_f64() * 5 + 2)
+		area := rnd_f32() * 20 + 1
+		one_side := math.sqrt(area) * math.exp_f32(-rnd_f32() * math.ln_f32(0.2))
+		pick := rnd_f32() > 0.5
+		shape.geom.geom.tri.base = pick ? one_side : area / one_side
+		shape.geom.geom.tri.height = !pick ? one_side : area / one_side
+		//shape.geom.geom.tri.base = f32(rnd_f64() * 5 + 0.8)
+		//shape.geom.geom.tri.height = f32(rnd_f64() * 5 + 0.8)
 	}
 
 	return shape
@@ -73,17 +82,17 @@ create_ini_pop :: proc(
 	maxy: int,
 	max_size: i32 = 7,
 ) -> (
-	shapes: [dynamic]Shape2D,
-	geom: [dynamic]Geometry,
-	animals: [dynamic]Animal,
-	shape_count: int,
+	[dynamic]Shape2D,
+	[dynamic]Geometry,
+	[dynamic]Animal,
+	[dynamic]ShapeDesc,
 )
 {
 	sum := 0
 	sizes := make([]int, n)
 	defer delete(sizes)
 
-	n_eels := 50 //min(5000, n)
+	n_eels := 0 //min(5000, n)
 
 	for i in 0 ..< n_eels
 	{
@@ -97,43 +106,41 @@ create_ini_pop :: proc(
 		sum += sizes[i]
 	}
 
-	shape_count = sum
+	shape_count := sum
 
-	shapes = make([dynamic]Shape2D, sum)
-	geom = make([dynamic]Geometry, sum)
-	animals = make([dynamic]Animal, n)
-
-	tmp := make([]ShapeDesc, max_size)
-	defer delete(tmp)
+	shapes := make([dynamic]Shape2D, sum)
+	geoms := make([dynamic]Geometry, sum)
+	animals := make([dynamic]Animal, n)
+	descs := make([dynamic]ShapeDesc, sum)
 
 	idx := 0
-	for i in 0 ..< n_eels
+	for i in 0 ..< n
 	{
-		size := make_eel(
-			animals[:],
-			shapes[:],
-			geom[:],
-			i,
-			idx,
-			rnd_f32() * 1000,
-			rnd_f32() * 1000,
-		)
-		idx += size
-	}
-
-	for i in n_eels ..< n
-	{
-		tmp[0] = create_rnd_shape(-1, maxx, maxy)
-		for b in 1 ..< sizes[i]
+		if i < n_eels
 		{
-			tmp[b] = create_rnd_shape(int(rnd_range(0, i32(b - 1))), maxx, maxy)
+			desc, animal := make_eel(rnd_f32() * 1000, rnd_f32() * 1000, idx)
+			copy(descs[idx:][:len(desc)], desc[:])
+			animals[i] = animal
 		}
-		shapes_from_desc(tmp[:sizes[i]], shapes[idx:idx + sizes[i]], geom[idx:idx + sizes[i]], idx)
-		animals[i] = create_rnd_animal(idx, sizes[i])
-		animals[i].oldx = geom[idx].x
-		animals[i].oldy = geom[idx].y
+		else
+		{
+			descs[idx] = create_rnd_shape(-1, maxx, maxy)
+			for b in 1 ..< sizes[i]
+			{
+				descs[idx + b] = create_rnd_shape(int(rnd_range(0, i32(b - 1))), maxx, maxy)
+			}
+			animals[i] = create_rnd_animal(idx, sizes[i])
+		}
+		shapes_from_desc(
+			descs[idx:][:sizes[i]],
+			shapes[idx:][:sizes[i]],
+			geoms[idx:][:sizes[i]],
+			idx,
+		)
+		animals[i].oldx = geoms[idx].x
+		animals[i].oldy = geoms[idx].y
 		idx += sizes[i]
 	}
 
-	return shapes, geom, animals, shape_count
+	return shapes, geoms, animals, descs
 }

@@ -142,17 +142,6 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 		geom := &geoms[i]
 		shape.fx = shape.mass * fluid.gx
 		shape.fy = shape.mass * fluid.gy
-		switch
-		{
-		case geom.x < 0:
-			shape.fx += shape.mass * 10.0
-		case geom.y < 0:
-			shape.fy += shape.mass * 10.0
-		case geom.x > fluid.max_x:
-			shape.fx -= shape.mass * 10.0
-		case geom.y > fluid.max_y:
-			shape.fy -= shape.mass * 10.0
-		}
 		shape.torque = 0.0
 
 		/* Relative velocity through fluid */
@@ -287,12 +276,17 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 		}
 	}
 
-	/* 5. Integrate positions using the constrained velocities. */
+	dx := f32(0.0)
+	dy := f32(0.0)
+
+	/* 5. Integrate positions using the constrained velocities. And
+	move shapes back into world area. */
 	for &shape, i in shapes
 	{
 		geom := &geoms[i]
-		geom.x += shape.vx * dt
-		geom.y += shape.vy * dt
+
+		geom.x += shape.vx * dt - dx
+		geom.y += shape.vy * dt - dy
 		geom.angle = wrap_angle(geom.angle + shape.omega * dt)
 		geom.cos_angle = math.cos_f32(geom.angle)
 		geom.sin_angle = math.sin_f32(geom.angle)
@@ -317,6 +311,32 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 			shape.hinge_ay = pay
 			shape.hinge_bx = cbx
 			shape.hinge_by = cby
+		}
+		else
+		{
+			// stupid, but avoids an additional check
+			geom.x += dx
+			geom.y += dy
+			dx = 0; dy = 0
+			if geom.x < 0
+			{
+				dx = geom.x
+			}
+			else if geom.x > fluid.max_x
+			{
+				dx = geom.x - fluid.max_x
+			}
+			if geom.y < 0
+			{
+				dy = geom.y
+			}
+			else if geom.y > fluid.max_y
+			{
+				dy = geom.y - fluid.max_y
+			}
+
+			geom.x -= dx
+			geom.y -= dy
 		}
 	}
 

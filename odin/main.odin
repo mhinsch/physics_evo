@@ -50,6 +50,11 @@ record_speed :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32)
 		{
 			dx := geom[g].x - a.oldx
 			dy := geom[g].y - a.oldy
+			assert(a.age > 0, "age")
+			assert(!math.is_nan(geom[g].x), "geomx")
+			assert(!math.is_nan(a.oldx), "oldx")
+			assert(!math.is_nan(dx), "dx")
+			assert(!math.is_nan(dy), "dy")
 			a.d = math.sqrt_f32(dx * dx + dy * dy) / f32(a.age)
 			mean += a.d
 			if a.d > max_v
@@ -103,8 +108,8 @@ main :: proc()
 	t := 0
 
 	pop_count := 10000
-	shapes, geom, animals, shape_count := create_ini_pop(pop_count, uipars.world_w, uipars.world_h)
-	colors := rnd_colors(shape_count)
+	shapes, geoms, animals, descs := create_ini_pop(pop_count, uipars.world_w, uipars.world_h)
+	colors := rnd_colors(len(geoms))
 	fluid := Fluid2D \
 	{
 		density      = 1,
@@ -159,14 +164,14 @@ main :: proc()
 
 		if t % SIM_POP_FREQ == 0
 		{
-			n_m, n_p := pop_sim_step(&animals, &shapes, &geom)
+			n_m, n_p := pop_sim_step(&animals, &shapes, &geoms, &descs)
 			n_died += n_m
 			n_repr += n_p
 		}
 
 		for s in 0 ..< speedup
 		{
-			sim_step(shapes[:], geom[:], &fluid, 0.01, 3)
+			sim_step(shapes[:], geoms[:], &fluid, 0.01, 3)
 		}
 		sim_dt = bench_now() - now_sim
 		sim_t += sim_dt
@@ -176,13 +181,13 @@ main :: proc()
 			fmt.printf("sim: %g\n", sim_t / f64(sim_count))
 			sim_t = 0
 			sim_count = 0
-			fastest, max_v, mean_v = record_speed(animals[:], geom[:])
-			fmt.printf("fastest: %g\n", max_v)
+			fastest, max_v, mean_v = record_speed(animals[:], geoms[:])
+			fmt.printf("fastest: %g, mean: %g\n", max_v, mean_v)
 			fmt.printf("pop: %d -%d, +%d\n", len(animals), n_died, n_repr)
 			n_repr = 0
 			n_died = 0
-			fastest_x = geom[animals[fastest].body].x
-			fastest_y = geom[animals[fastest].body].y
+			fastest_x = geoms[animals[fastest].body].x
+			fastest_y = geoms[animals[fastest].body].y
 		}
 		sim_count += 1
 
@@ -191,7 +196,7 @@ main :: proc()
 		rl.ClearBackground(rl.Color{20, 20, 20, 255})
 
 		now_render = bench_now()
-		draw_bodies_fast(geom[:], colors[:], circle, camera)
+		draw_bodies_fast(geoms[:], colors[:], circle, camera)
 		render_dt = bench_now() - now_render
 		render_t += render_dt
 		if render_count >= MEASURE_C
