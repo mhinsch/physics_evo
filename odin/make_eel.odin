@@ -55,7 +55,6 @@ make_eel :: proc(
 
 	shapes_from_desc(
 		descs[:],
-		EEL_SHAPE_COUNT,
 		shapes[shape_idx:shape_idx + EEL_SHAPE_COUNT],
 		geom[shape_idx:shape_idx + EEL_SHAPE_COUNT],
 		shape_idx,

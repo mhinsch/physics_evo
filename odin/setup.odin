@@ -128,13 +128,7 @@ create_ini_pop :: proc(
 		{
 			tmp[b] = create_rnd_shape(int(rnd_range(0, i32(b - 1))), maxx, maxy)
 		}
-		shapes_from_desc(
-			tmp[:sizes[i]],
-			sizes[i],
-			shapes[idx:idx + sizes[i]],
-			geom[idx:idx + sizes[i]],
-			idx,
-		)
+		shapes_from_desc(tmp[:sizes[i]], shapes[idx:idx + sizes[i]], geom[idx:idx + sizes[i]], idx)
 		animals[i] = create_rnd_animal(idx, sizes[i])
 		animals[i].oldx = geom[idx].x
 		animals[i].oldy = geom[idx].y

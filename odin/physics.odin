@@ -137,34 +137,34 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 	 * Parents appear before children, so each parent's own torque is initialized
 	 * before any child adds its hinge reaction torque.
 	 */
-	for &b, i in shapes
+	for &shape, i in shapes
 	{
-		g := &geoms[i]
-		b.fx = b.mass * fluid.gx
-		b.fy = b.mass * fluid.gy
+		geom := &geoms[i]
+		shape.fx = shape.mass * fluid.gx
+		shape.fy = shape.mass * fluid.gy
 		switch
 		{
-		case g.x < 0:
-			b.fx += b.mass * 10.0
-		case g.y < 0:
-			b.fy += b.mass * 10.0
-		case g.x > fluid.max_x:
-			b.fx -= b.mass * 10.0
-		case g.y > fluid.max_y:
-			b.fy -= b.mass * 10.0
+		case geom.x < 0:
+			shape.fx += shape.mass * 10.0
+		case geom.y < 0:
+			shape.fy += shape.mass * 10.0
+		case geom.x > fluid.max_x:
+			shape.fx -= shape.mass * 10.0
+		case geom.y > fluid.max_y:
+			shape.fy -= shape.mass * 10.0
 		}
-		b.torque = 0.0
+		shape.torque = 0.0
 
 		/* Relative velocity through fluid */
-		rvx := b.vx - fluid.flow_vx
-		rvy := b.vy - fluid.flow_vy
+		rvx := shape.vx - fluid.flow_vx
+		rvy := shape.vy - fluid.flow_vy
 		speed_sq := rvx * rvx + rvy * rvy
 
-		if speed_sq > 1e-8 && b.area > 0.0
+		if speed_sq > 1e-8 && shape.area > 0.0
 		{
 			speed := math.sqrt_f32(speed_sq)
-			hx := g.cos_angle
-			hy := g.sin_angle
+			hx := geom.cos_angle
+			hy := geom.sin_angle
 
 			/* Component of velocity along heading (tangent) vs perpendicular
 			 * (normal)
@@ -172,25 +172,25 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 			v_tan := rvx * hx + rvy * hy
 			v_nor := -rvx * hy + rvy * hx
 
-			force_scale := b.area * speed
+			force_scale := shape.area * speed
 			f_tan := -drag_tangent_coeff * force_scale * v_tan
 			f_nor := -drag_normal_coeff * force_scale * v_nor
 
 			/* Convert back to world frame: f = f_tan * h + f_nor * perp(h) */
-			b.fx += f_tan * hx - f_nor * hy
-			b.fy += f_tan * hy + f_nor * hx
+			shape.fx += f_tan * hx - f_nor * hy
+			shape.fy += f_tan * hy + f_nor * hx
 		}
 
 		/* Rotational fluid damping */
-		b.torque -= rot_drag_coeff * b.span_sq * b.omega * abs(b.omega)
+		shape.torque -= rot_drag_coeff * shape.span_sq * shape.omega * abs(shape.omega)
 
 		/* Powered & elastic hinge torque. */
-		if b.parent_idx >= 0
+		if shape.parent_idx >= 0
 		{
-			parent_b := &shapes[b.parent_idx]
-			parent_g := &geoms[b.parent_idx]
+			p_shape := &shapes[shape.parent_idx]
+			p_geom := &geoms[shape.parent_idx]
 
-			rel_angle := g.angle - parent_g.angle
+			rel_angle := geom.angle - p_geom.angle
 			if rel_angle > math.PI
 			{
 				rel_angle -= math.TAU
@@ -199,26 +199,26 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 			{
 				rel_angle += math.TAU
 			}
-			angle_err := wrap_angle(b.action + b.target_angle - rel_angle)
-			rel_omega := b.omega - parent_b.omega
+			angle_err := wrap_angle(shape.action + shape.target_angle - rel_angle)
+			rel_omega := shape.omega - p_shape.omega
 
-			hinge_torque := b.elasticity * angle_err - b.damping * rel_omega
-			if b.motor_force > 0.0
+			hinge_torque := shape.elasticity * angle_err - shape.damping * rel_omega
+			if shape.motor_force > 0.0
 			{
-				hinge_torque = clamp(hinge_torque, -b.motor_force, b.motor_force)
+				hinge_torque = clamp(hinge_torque, -shape.motor_force, shape.motor_force)
 			}
 
-			b.torque += hinge_torque
-			parent_b.torque -= hinge_torque
+			shape.torque += hinge_torque
+			p_shape.torque -= hinge_torque
 		}
 	}
 
 	/* 2. Semi-implicit Euler velocity integration */
-	for &b in shapes
+	for &shape in shapes
 	{
-		b.vx += b.fx * b.inv_mass * dt
-		b.vy += b.fy * b.inv_mass * dt
-		b.omega += b.torque * b.inv_inertia * dt
+		shape.vx += shape.fx * shape.inv_mass * dt
+		shape.vy += shape.fy * shape.inv_mass * dt
+		shape.omega += shape.torque * shape.inv_inertia * dt
 	}
 
 	/* 4. Velocity-level hinge constraint solver.
@@ -288,35 +288,35 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 	}
 
 	/* 5. Integrate positions using the constrained velocities. */
-	for &b, i in shapes
+	for &shape, i in shapes
 	{
 		geom := &geoms[i]
-		geom.x += b.vx * dt
-		geom.y += b.vy * dt
-		geom.angle = wrap_angle(geom.angle + b.omega * dt)
+		geom.x += shape.vx * dt
+		geom.y += shape.vy * dt
+		geom.angle = wrap_angle(geom.angle + shape.omega * dt)
 		geom.cos_angle = math.cos_f32(geom.angle)
 		geom.sin_angle = math.sin_f32(geom.angle)
 
 		/* Refresh hinge anchors once for the positional projection pass. */
-		if b.parent_idx >= 0
+		if shape.parent_idx >= 0
 		{
-			p_geom := &geoms[b.parent_idx]
+			p_geom := &geoms[shape.parent_idx]
 			pax, pay := rot2d_cached(
-				b.parent_anchor_x,
-				b.parent_anchor_y,
+				shape.parent_anchor_x,
+				shape.parent_anchor_y,
 				p_geom.cos_angle,
 				p_geom.sin_angle,
 			)
 			cbx, cby := rot2d_cached(
-				-b.local_offset_x,
-				-b.local_offset_y,
+				-shape.local_offset_x,
+				-shape.local_offset_y,
 				geom.cos_angle,
 				geom.sin_angle,
 			)
-			b.hinge_ax = pax
-			b.hinge_ay = pay
-			b.hinge_bx = cbx
-			b.hinge_by = cby
+			shape.hinge_ax = pax
+			shape.hinge_ay = pay
+			shape.hinge_bx = cbx
+			shape.hinge_by = cby
 		}
 	}
 

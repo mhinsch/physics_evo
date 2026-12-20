@@ -79,34 +79,25 @@ compute_shape_props :: proc(
  */
 shapes_from_desc :: proc(
 	descs: []ShapeDesc,
-	count: int,
 	shapes: []Shape2D,
 	geoms: []Geometry,
 	parent_idx_offs: int,
-) -> int
+)
 {
-	if len(descs) == 0 || len(shapes) == 0 || count <= 0
-	{
-		return 0
-	}
-
 	for desc, i in descs
 	{
 		shape_from_desc(
 			desc,
 			&shapes[i],
 			&geoms[i],
-			shapes[desc.parent_idx],
-			geoms[desc.parent_idx],
+			shapes[desc.parent_idx < 0 ? 0 : desc.parent_idx],
+			geoms[desc.parent_idx < 0 ? 0 : desc.parent_idx],
 		)
 		if shapes[i].parent_idx >= 0
 		{
 			shapes[i].parent_idx += parent_idx_offs
 		}
 	}
-
-
-	return count
 }
 
 shape_from_desc :: proc(
@@ -169,8 +160,8 @@ shape_from_desc :: proc(
 
 		/* Vector from child's hinge to child's CoM (matches -local_offset
 			 * in sim_step) */
-		shape.local_offset_x = -desc.child_hinge_x - com_x
-		shape.local_offset_y = -desc.child_hinge_y - com_y
+		shape.local_offset_x = -(desc.child_hinge_x - com_x)
+		shape.local_offset_y = -(desc.child_hinge_y - com_y)
 		shape.parent_anchor_x = desc.parent_anchor_x
 		shape.parent_anchor_y = desc.parent_anchor_y
 
