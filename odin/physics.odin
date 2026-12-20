@@ -122,7 +122,7 @@ rot2d_cached :: proc(x, y, c, s: f32) -> (ox, oy: f32)
 
 /* Assumes `bodies` is ordered topologically (parents appear before children).
  */
-sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, pos_iters: int)
+sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32, pos_iters: int)
 {
 	if len(shapes) <= 0 || dt <= 0.0
 	{
@@ -139,7 +139,7 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 	 */
 	for &b, i in shapes
 	{
-		g := &geom[i]
+		g := &geoms[i]
 		b.fx = b.mass * fluid.gx
 		b.fy = b.mass * fluid.gy
 		switch
@@ -188,7 +188,7 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 		if b.parent_idx >= 0
 		{
 			parent_b := &shapes[b.parent_idx]
-			parent_g := &geom[b.parent_idx]
+			parent_g := &geoms[b.parent_idx]
 
 			rel_angle := g.angle - parent_g.angle
 			if rel_angle > math.PI
@@ -230,27 +230,27 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 	{
 		for i := 0; i < len(shapes); i += 1
 		{
-			child_b := &shapes[i]
-			if child_b.parent_idx < 0
+			shape := &shapes[i]
+			if shape.parent_idx < 0
 			{
 				continue
 			}
-			parent_b := &shapes[child_b.parent_idx]
+			p_shape := &shapes[shape.parent_idx]
 
-			inv_mA := parent_b.inv_mass
-			inv_mB := child_b.inv_mass
-			inv_IA := parent_b.inv_inertia
-			inv_IB := child_b.inv_inertia
-			rax := child_b.hinge_ax
-			ray := child_b.hinge_ay
-			rbx := child_b.hinge_bx
-			rby := child_b.hinge_by
+			inv_mA := p_shape.inv_mass
+			inv_mB := shape.inv_mass
+			inv_IA := p_shape.inv_inertia
+			inv_IB := shape.inv_inertia
+			rax := shape.hinge_ax
+			ray := shape.hinge_ay
+			rbx := shape.hinge_bx
+			rby := shape.hinge_by
 
 			/* Relative velocity at the shared hinge point. */
-			vax := parent_b.vx - parent_b.omega * ray
-			vay := parent_b.vy + parent_b.omega * rax
-			vbx := child_b.vx - child_b.omega * rby
-			vby := child_b.vy + child_b.omega * rbx
+			vax := p_shape.vx - p_shape.omega * ray
+			vay := p_shape.vy + p_shape.omega * rax
+			vbx := shape.vx - shape.omega * rby
+			vby := shape.vy + shape.omega * rbx
 			relx := vbx - vax
 			rely := vby - vay
 
@@ -260,17 +260,17 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 			if kx > 0.0
 			{
 				jx = -relx / kx
-				child_b.vx += inv_mB * jx
-				child_b.omega -= inv_IB * rby * jx
-				parent_b.vx -= inv_mA * jx
-				parent_b.omega += inv_IA * ray * jx
+				shape.vx += inv_mB * jx
+				shape.omega -= inv_IB * rby * jx
+				p_shape.vx -= inv_mA * jx
+				p_shape.omega += inv_IA * ray * jx
 			}
 
 			/* Recompute y relative velocity after the x impulse. */
-			vax = parent_b.vx - parent_b.omega * ray
-			vay = parent_b.vy + parent_b.omega * rax
-			vbx = child_b.vx - child_b.omega * rby
-			vby = child_b.vy + child_b.omega * rbx
+			vax = p_shape.vx - p_shape.omega * ray
+			vay = p_shape.vy + p_shape.omega * rax
+			vbx = shape.vx - shape.omega * rby
+			vby = shape.vy + shape.omega * rbx
 			rely = vby - vay
 
 			/* Solve y constraint. */
@@ -279,10 +279,10 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 			if ky > 0.0
 			{
 				jy = -rely / ky
-				child_b.vy += inv_mB * jy
-				child_b.omega += inv_IB * rbx * jy
-				parent_b.vy -= inv_mA * jy
-				parent_b.omega -= inv_IA * rax * jy
+				shape.vy += inv_mB * jy
+				shape.omega += inv_IB * rbx * jy
+				p_shape.vy -= inv_mA * jy
+				p_shape.omega -= inv_IA * rax * jy
 			}
 		}
 	}
@@ -290,28 +290,28 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 	/* 5. Integrate positions using the constrained velocities. */
 	for &b, i in shapes
 	{
-		g := &geom[i]
-		g.x += b.vx * dt
-		g.y += b.vy * dt
-		g.angle = wrap_angle(g.angle + b.omega * dt)
-		g.cos_angle = math.cos_f32(g.angle)
-		g.sin_angle = math.sin_f32(g.angle)
+		geom := &geoms[i]
+		geom.x += b.vx * dt
+		geom.y += b.vy * dt
+		geom.angle = wrap_angle(geom.angle + b.omega * dt)
+		geom.cos_angle = math.cos_f32(geom.angle)
+		geom.sin_angle = math.sin_f32(geom.angle)
 
 		/* Refresh hinge anchors once for the positional projection pass. */
 		if b.parent_idx >= 0
 		{
-			parent_g := &geom[b.parent_idx]
+			p_geom := &geoms[b.parent_idx]
 			pax, pay := rot2d_cached(
 				b.parent_anchor_x,
 				b.parent_anchor_y,
-				parent_g.cos_angle,
-				parent_g.sin_angle,
+				p_geom.cos_angle,
+				p_geom.sin_angle,
 			)
 			cbx, cby := rot2d_cached(
 				-b.local_offset_x,
 				-b.local_offset_y,
-				g.cos_angle,
-				g.sin_angle,
+				geom.cos_angle,
+				geom.sin_angle,
 			)
 			b.hinge_ax = pax
 			b.hinge_ay = pay
@@ -324,37 +324,37 @@ sim_step :: proc(shapes: []Shape2D, geom: []Geometry, fluid: ^Fluid2D, dt: f32, 
 	 */
 	for iter := 0; iter < pos_iters; iter += 1
 	{
-		for &child_b, i in shapes
+		for &shape, i in shapes
 		{
-			if child_b.parent_idx < 0
+			if shape.parent_idx < 0
 			{
 				continue
 			}
 
-			parent_g := &geom[child_b.parent_idx]
-			child_g := &geom[i]
+			p_geom := &geoms[shape.parent_idx]
+			geom := &geoms[i]
 
 			/* World hinge pivot from parent */
-			jx := parent_g.x + child_b.hinge_ax
-			jy := parent_g.y + child_b.hinge_ay
+			jx := p_geom.x + shape.hinge_ax
+			jy := p_geom.y + shape.hinge_ay
 
 			/* Child's hinge pivot in world space */
-			cx := child_g.x + child_b.hinge_bx
-			cy := child_g.y + child_b.hinge_by
+			cx := geom.x + shape.hinge_bx
+			cy := geom.y + shape.hinge_by
 
 			err_x := jx - cx
 			err_y := jy - cy
 
-			if child_b.hinge_wp + child_b.hinge_wc <= 0.0
+			if shape.hinge_wp + shape.hinge_wc <= 0.0
 			{
 				continue
 			}
 
 			/* Positionally snap joint error weighted by inverse mass */
-			parent_g.x -= err_x * child_b.hinge_wp
-			parent_g.y -= err_y * child_b.hinge_wp
-			child_g.x += err_x * child_b.hinge_wc
-			child_g.y += err_y * child_b.hinge_wc
+			p_geom.x -= err_x * shape.hinge_wp
+			p_geom.y -= err_y * shape.hinge_wp
+			geom.x += err_x * shape.hinge_wc
+			geom.y += err_y * shape.hinge_wc
 		}
 	}
 }

@@ -109,9 +109,6 @@ shapes_from_desc :: proc(
 	return count
 }
 
-/* Builds `out_bodies` from `descs`. Assumes `descs` is ordered topologically
-   (parent_idx < i whenever parent_idx >= 0). Returns number of bodies created.
- */
 shape_from_desc :: proc(
 	desc: ShapeDesc,
 	shape: ^Shape2D,
@@ -169,14 +166,11 @@ shape_from_desc :: proc(
 	}
 	else
 	{
-		/* Hinge point in child's CoM-relative frame */
-		hinge_rel_x := desc.child_hinge_x - com_x
-		hinge_rel_y := desc.child_hinge_y - com_y
 
 		/* Vector from child's hinge to child's CoM (matches -local_offset
 			 * in sim_step) */
-		shape.local_offset_x = -hinge_rel_x
-		shape.local_offset_y = -hinge_rel_y
+		shape.local_offset_x = -desc.child_hinge_x - com_x
+		shape.local_offset_y = -desc.child_hinge_y - com_y
 		shape.parent_anchor_x = desc.parent_anchor_x
 		shape.parent_anchor_y = desc.parent_anchor_y
 
@@ -185,42 +179,24 @@ shape_from_desc :: proc(
 		geom.cos_angle = math.cos_f32(geom.angle)
 		geom.sin_angle = math.sin_f32(geom.angle)
 
-		pax, pay := rot2d_cached(
+		shape.hinge_ax, shape.hinge_ay = rot2d_cached(
 			shape.parent_anchor_x,
 			shape.parent_anchor_y,
 			p_geom.cos_angle,
 			p_geom.sin_angle,
 		)
-		jx := p_geom.x + pax
-		jy := p_geom.y + pay
 
-		cox, coy := rot2d_cached(hinge_rel_x, hinge_rel_y, p_geom.cos_angle, p_geom.sin_angle)
-		geom.x = jx - cox
-		geom.y = jy - coy
-
-		cbx, cby := rot2d_cached(
+		shape.hinge_bx, shape.hinge_by = rot2d_cached(
 			-shape.local_offset_x,
 			-shape.local_offset_y,
 			geom.cos_angle,
 			geom.sin_angle,
 		)
-		shape.hinge_ax = pax
-		shape.hinge_ay = pay
-		shape.hinge_bx = cbx
-		shape.hinge_by = cby
 
-		w_p := p_shape.inv_mass
-		w_c := shape.inv_mass
-		w_sum := w_p + w_c
-		if w_sum > 0.0
-		{
-			shape.hinge_wp = w_p / w_sum
-			shape.hinge_wc = w_c / w_sum
-		}
-		else
-		{
-			shape.hinge_wp = 0.0
-			shape.hinge_wc = 0.0
-		}
+		geom.x = p_geom.x + shape.hinge_ax - shape.hinge_bx
+		geom.y = p_geom.y + shape.hinge_ay - shape.hinge_by
+
+		shape.hinge_wp = p_shape.inv_mass / (p_shape.inv_mass + shape.inv_mass)
+		shape.hinge_wc = shape.inv_mass / (p_shape.inv_mass + shape.inv_mass)
 	}
 }
