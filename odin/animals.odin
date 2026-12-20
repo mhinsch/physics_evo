@@ -56,7 +56,7 @@ does_reproduce :: proc(animal: Animal, shapes: []Shape2D, gem: []Geometry) -> in
 {
 	if animal.energy > 5 && rnd_f32() < 0.1
 	{
-		return animal.size //+ rnd_range(-1, 1)
+		return animal.size //+ int(rnd_f32() < 0.05 ? rnd_range(-1, 1) : 0)
 	}
 	else do return 0
 }
@@ -80,6 +80,13 @@ reproduce :: proc(
 
 	animal.body = parent.body + offset
 	mutate(animal)
+	if animal.size < len(shapes)
+	{
+		copy(shapes, p_shapes)
+		copy(geom, p_geom)
+		s_desc := create_rnd_shape(0, 0, 0)
+
+	}
 	for i in 1 ..< len(shapes)
 	{
 		shapes[i].parent_idx += offset

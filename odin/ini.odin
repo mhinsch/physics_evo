@@ -19,7 +19,7 @@ ShapeDesc :: struct
 }
 
 compute_shape_props :: proc(
-	desc: ^ShapeDesc,
+	desc: ShapeDesc,
 	out_area: ^f32,
 	out_mass: ^f32,
 	out_inertia: ^f32,
@@ -74,162 +74,153 @@ compute_shape_props :: proc(
 	out_com_y^ = com_y
 }
 
-rot2d_create :: proc(x, y, ang: f32, ox, oy: ^f32)
-{
-	c := math.cos_f32(ang)
-	s := math.sin_f32(ang)
-	ox^ = c * x - s * y
-	oy^ = s * x + c * y
-}
-
 /* Builds `out_bodies` from `descs`. Assumes `descs` is ordered topologically
    (parent_idx < i whenever parent_idx >= 0). Returns number of bodies created.
  */
 shapes_from_desc :: proc(
 	descs: []ShapeDesc,
 	count: int,
-	out_bodies: []Shape2D,
-	out_geom: []Geometry,
+	shapes: []Shape2D,
+	geoms: []Geometry,
 	parent_idx_offs: int,
 ) -> int
 {
-	if len(descs) == 0 || len(out_bodies) == 0 || count <= 0
+	if len(descs) == 0 || len(shapes) == 0 || count <= 0
 	{
 		return 0
 	}
 
-	for i := 0; i < count; i += 1
+	for desc, i in descs
 	{
-		d := &descs[i]
-		b := &out_bodies[i]
-		g := &out_geom[i]
-
-		com_x, com_y: f32
-		compute_shape_props(d, &b.area, &b.mass, &b.inertia, &b.span, &com_x, &com_y)
-		if b.mass > 0.0
+		shape_from_desc(
+			desc,
+			&shapes[i],
+			&geoms[i],
+			shapes[desc.parent_idx],
+			geoms[desc.parent_idx],
+		)
+		if shapes[i].parent_idx >= 0
 		{
-			b.inv_mass = 1.0 / b.mass
-		}
-		else
-		{
-			b.inv_mass = 0.0
-		}
-		if b.inertia > 0.0
-		{
-			b.inv_inertia = 1.0 / b.inertia
-		}
-		else
-		{
-			b.inv_inertia = 0.0
-		}
-		b.span_sq = b.span * b.span
-
-		g^ = d.geom
-		b.parent_idx = d.parent_idx
-		b.target_angle = d.target_angle
-		b.motor_force = d.motor_force
-		b.elasticity = d.elasticity
-		b.damping = d.damping
-		b.action = 0.0
-
-		b.vx = 0.0
-		b.vy = 0.0
-		b.omega = 0.0
-		b.fx = 0.0
-		b.fy = 0.0
-		b.torque = 0.0
-
-		if d.parent_idx < 0 || d.parent_idx >= i
-		{
-			/* Root (or fallback) body */
-			b.parent_idx = -1
-			b.parent_anchor_x = 0.0
-			b.parent_anchor_y = 0.0
-			b.local_offset_x = 0.0
-			b.local_offset_y = 0.0
-		}
-		else
-		{
-			parent_b := &out_bodies[d.parent_idx]
-			parent_g := &out_geom[d.parent_idx]
-			/* update, so that it's consistent with population */
-			b.parent_idx += parent_idx_offs
-			_ = parent_b
-
-			/* Hinge point in child's CoM-relative frame */
-			hinge_rel_x := d.child_hinge_x - com_x
-			hinge_rel_y := d.child_hinge_y - com_y
-
-			/* Vector from child's hinge to child's CoM (matches -local_offset
-			 * in sim_step) */
-			b.local_offset_x = -hinge_rel_x
-			b.local_offset_y = -hinge_rel_y
-			b.parent_anchor_x = d.parent_anchor_x
-			b.parent_anchor_y = d.parent_anchor_y
-
-			/* Initial angle and world CoM aligned cleanly to parent's hinge */
-			g.angle = parent_g.angle + d.rest_angle
-
-			pax, pay: f32
-			rot2d_create(b.parent_anchor_x, b.parent_anchor_y, parent_g.angle, &pax, &pay)
-			jx := parent_g.x + pax
-			jy := parent_g.y + pay
-
-			cox, coy: f32
-			rot2d_create(hinge_rel_x, hinge_rel_y, g.angle, &cox, &coy)
-			g.x = jx - cox
-			g.y = jy - coy
-		}
-
-		g.cos_angle = math.cos_f32(g.angle)
-		g.sin_angle = math.sin_f32(g.angle)
-
-		if b.parent_idx >= 0
-		{
-			parent_b := &out_bodies[d.parent_idx]
-			parent_g := &out_geom[d.parent_idx]
-
-			pax, pay := rot2d_cached(
-				b.parent_anchor_x,
-				b.parent_anchor_y,
-				parent_g.cos_angle,
-				parent_g.sin_angle,
-			)
-			cbx, cby := rot2d_cached(
-				-b.local_offset_x,
-				-b.local_offset_y,
-				g.cos_angle,
-				g.sin_angle,
-			)
-			b.hinge_ax = pax
-			b.hinge_ay = pay
-			b.hinge_bx = cbx
-			b.hinge_by = cby
-
-			w_p := parent_b.inv_mass
-			w_c := b.inv_mass
-			w_sum := w_p + w_c
-			if w_sum > 0.0
-			{
-				b.hinge_wp = w_p / w_sum
-				b.hinge_wc = w_c / w_sum
-			}
-			else
-			{
-				b.hinge_wp = 0.0
-				b.hinge_wc = 0.0
-			}
-		}
-		else
-		{
-			b.hinge_ax = 0.0
-			b.hinge_ay = 0.0
-			b.hinge_bx = 0.0
-			b.hinge_by = 0.0
-			b.hinge_wp = 0.0
-			b.hinge_wc = 0.0
+			shapes[i].parent_idx += parent_idx_offs
 		}
 	}
 
+
 	return count
+}
+
+/* Builds `out_bodies` from `descs`. Assumes `descs` is ordered topologically
+   (parent_idx < i whenever parent_idx >= 0). Returns number of bodies created.
+ */
+shape_from_desc :: proc(
+	desc: ShapeDesc,
+	shape: ^Shape2D,
+	geom: ^Geometry,
+	p_shape: Shape2D,
+	p_geom: Geometry,
+)
+{
+	com_x, com_y: f32
+	compute_shape_props(
+		desc,
+		&shape.area,
+		&shape.mass,
+		&shape.inertia,
+		&shape.span,
+		&com_x,
+		&com_y,
+	)
+
+	shape.inv_mass = 1.0 / shape.mass
+	shape.inv_inertia = 1.0 / shape.inertia
+	shape.span_sq = shape.span * shape.span
+
+	geom^ = desc.geom
+	shape.parent_idx = desc.parent_idx
+	shape.target_angle = desc.target_angle
+	shape.motor_force = desc.motor_force
+	shape.elasticity = desc.elasticity
+	shape.damping = desc.damping
+	shape.action = 0.0
+
+	shape.vx = 0.0
+	shape.vy = 0.0
+	shape.omega = 0.0
+	shape.fx = 0.0
+	shape.fy = 0.0
+	shape.torque = 0.0
+
+	if desc.parent_idx < 0
+	{
+		/* Root (or fallback) body */
+		shape.parent_idx = -1
+		shape.parent_anchor_x = 0.0
+		shape.parent_anchor_y = 0.0
+		shape.local_offset_x = 0.0
+		shape.local_offset_y = 0.0
+		shape.hinge_ax = 0.0
+		shape.hinge_ay = 0.0
+		shape.hinge_bx = 0.0
+		shape.hinge_by = 0.0
+		shape.hinge_wp = 0.0
+		shape.hinge_wc = 0.0
+		geom.cos_angle = math.cos_f32(geom.angle)
+		geom.sin_angle = math.sin_f32(geom.angle)
+	}
+	else
+	{
+		/* Hinge point in child's CoM-relative frame */
+		hinge_rel_x := desc.child_hinge_x - com_x
+		hinge_rel_y := desc.child_hinge_y - com_y
+
+		/* Vector from child's hinge to child's CoM (matches -local_offset
+			 * in sim_step) */
+		shape.local_offset_x = -hinge_rel_x
+		shape.local_offset_y = -hinge_rel_y
+		shape.parent_anchor_x = desc.parent_anchor_x
+		shape.parent_anchor_y = desc.parent_anchor_y
+
+		/* Initial angle and world CoM aligned cleanly to parent's hinge */
+		geom.angle = p_geom.angle + desc.rest_angle
+		geom.cos_angle = math.cos_f32(geom.angle)
+		geom.sin_angle = math.sin_f32(geom.angle)
+
+		pax, pay := rot2d_cached(
+			shape.parent_anchor_x,
+			shape.parent_anchor_y,
+			p_geom.cos_angle,
+			p_geom.sin_angle,
+		)
+		jx := p_geom.x + pax
+		jy := p_geom.y + pay
+
+		cox, coy := rot2d_cached(hinge_rel_x, hinge_rel_y, p_geom.cos_angle, p_geom.sin_angle)
+		geom.x = jx - cox
+		geom.y = jy - coy
+
+		cbx, cby := rot2d_cached(
+			-shape.local_offset_x,
+			-shape.local_offset_y,
+			geom.cos_angle,
+			geom.sin_angle,
+		)
+		shape.hinge_ax = pax
+		shape.hinge_ay = pay
+		shape.hinge_bx = cbx
+		shape.hinge_by = cby
+
+		w_p := p_shape.inv_mass
+		w_c := shape.inv_mass
+		w_sum := w_p + w_c
+		if w_sum > 0.0
+		{
+			shape.hinge_wp = w_p / w_sum
+			shape.hinge_wc = w_c / w_sum
+		}
+		else
+		{
+			shape.hinge_wp = 0.0
+			shape.hinge_wc = 0.0
+		}
+	}
 }

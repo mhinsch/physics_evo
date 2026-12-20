@@ -109,8 +109,16 @@ create_ini_pop :: proc(
 	idx := 0
 	for i in 0 ..< n_eels
 	{
-		make_eel(animals[:], shapes[:], geom[:], i, idx, rnd_f32() * 1000, rnd_f32() * 1000)
-		idx += EEL_SHAPE_COUNT
+		size := make_eel(
+			animals[:],
+			shapes[:],
+			geom[:],
+			i,
+			idx,
+			rnd_f32() * 1000,
+			rnd_f32() * 1000,
+		)
+		idx += size
 	}
 
 	for i in n_eels ..< n
