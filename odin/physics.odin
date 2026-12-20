@@ -96,20 +96,20 @@ Fluid2D :: struct
 wrap_angle :: proc(a: f32) -> f32
 {
 	x := a
-	if x > 3.14159265
+	if x > math.PI
 	{
-		x -= 6.2831853
-		if x > 3.14159265
+		x -= math.TAU
+		if x > math.PI
 		{
-			x = math.remainder_f32(x, 6.2831853)
+			x = math.remainder_f32(x, math.TAU)
 		}
 	}
-	else if x < -3.14159265
+	else if x < -math.PI
 	{
-		x += 6.2831853
-		if x < -3.14159265
+		x += math.TAU
+		if x < -math.PI
 		{
-			x = math.remainder_f32(x, 6.2831853)
+			x = math.remainder_f32(x, math.TAU)
 		}
 	}
 	return x
