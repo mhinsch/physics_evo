@@ -211,4 +211,5 @@ shape_from_desc :: proc(
 		shape.hinge_wp = p_shape.inv_mass / (p_shape.inv_mass + shape.inv_mass)
 		shape.hinge_wc = shape.inv_mass / (p_shape.inv_mass + shape.inv_mass)
 	}
+	shape.energy_used = 0
 }

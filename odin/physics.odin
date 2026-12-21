@@ -79,6 +79,9 @@ Shape2D :: struct
 	/* Scratch accumulators for the step */
 	fx, fy:                           f32,
 	torque:                           f32,
+
+	/* energy */
+	energy_used:                      f32,
 }
 
 Fluid2D :: struct
@@ -165,10 +168,8 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 			/* Pressure drag scales with projected extent perpendicular to the
 			 * motion axis; skin friction scales with surface area. */
 			q := half_density * speed
-			coeff_x := pressure_drag * shape.drag_perp_x +
-				friction_drag * shape.area
-			coeff_y := pressure_drag * shape.drag_perp_y +
-				friction_drag * shape.area
+			coeff_x := pressure_drag * shape.drag_perp_x + friction_drag * shape.area
+			coeff_y := pressure_drag * shape.drag_perp_y + friction_drag * shape.area
 			f_local_x := -q * coeff_x * v_local_x
 			f_local_y := -q * coeff_y * v_local_y
 
@@ -206,6 +207,8 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 
 			shape.torque += hinge_torque
 			p_shape.torque -= hinge_torque
+
+			shape.energy_used += abs(hinge_torque * rel_omega) * dt
 		}
 	}
 

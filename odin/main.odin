@@ -15,6 +15,9 @@ SIZE_SCALE_MAX :: 1.5
 ROTATE_SPEED_MIN :: 0.2
 ROTATE_SPEED_MAX :: 0.8
 
+FOOD :: 20000.0
+
+
 bench_now :: proc() -> f64
 {
 	return f64(time.tick_now()._nsec) * 1e-9
@@ -37,11 +40,12 @@ rnd_colors :: proc(n: int) -> [dynamic]rl.Color
 	return colors
 }
 
-record_speed :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32)
+measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 {
 	max_v := f32(0)
 	fastest := 0
 	mean := f32(0)
+	mean_en := f32(0)
 
 	for &a, i in animals
 	{
@@ -63,9 +67,10 @@ record_speed :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32)
 				fastest = i
 			}
 		}
+		mean_en += a.energy
 	}
 
-	return fastest, max_v, mean / f32(len(animals))
+	return fastest, max_v, mean / f32(len(animals)), mean_en / f32(len(animals))
 }
 
 main :: proc()
@@ -133,6 +138,7 @@ main :: proc()
 	fastest_y := f32(0)
 	max_v := f32(0)
 	mean_v := f32(0)
+	mean_en := f32(0)
 
 	n_repr := 0
 	n_died := 0
@@ -156,10 +162,11 @@ main :: proc()
 			camera_zoom_at(&camera, uipars, mouse.x, mouse.y, wheel)
 		}
 
+		food_per := FOOD / f32(len(animals))
 		now_sim = bench_now()
 		if t % SIM_ANIMAL_FREQ == 0
 		{
-			sim_step_animals(animals[:], shapes[:], t, mean_v)
+			sim_step_animals(animals[:], shapes[:], t, mean_v, food_per)
 		}
 
 		if t % SIM_POP_FREQ == 0
@@ -181,8 +188,9 @@ main :: proc()
 			fmt.printf("sim: %g\n", sim_t / f64(sim_count))
 			sim_t = 0
 			sim_count = 0
-			fastest, max_v, mean_v = record_speed(animals[:], geoms[:])
+			fastest, max_v, mean_v, mean_en = measure(animals[:], geoms[:])
 			fmt.printf("fastest: %g, mean: %g\n", max_v, mean_v)
+			fmt.printf("energy: %g\n", mean_en)
 			fmt.printf("pop: %d -%d, +%d\n", len(animals), n_died, n_repr)
 			n_repr = 0
 			n_died = 0

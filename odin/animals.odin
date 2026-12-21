@@ -24,22 +24,28 @@ get_animal :: proc(pop: []$T, animal: Animal) -> []T
 }
 
 
-sim_step_animals :: proc(animals: []Animal, shapes: []Shape2D, t: int, mean_v: f32)
+sim_step_animals :: proc(animals: []Animal, shapes: []Shape2D, t: int, mean_v: f32, food: f32)
 {
 	for &a, i in animals
 	{
 		//action_t := a.amplitude_t * math.sin_f32(f32(t) / a.period_t)
 		g := a.body
 
+		energy := f32(0.0)
+
 		for s := 1; s < a.size; s += 1
 		{
 			shapes[g + s].action =
 				a.amplitude_b * math.sin_f32(f32(t) / a.period_t - f32(s) / a.period_b)
+
+			energy += shapes[g + s].energy_used
+			shapes[g + s].energy_used = 0
 		}
+
 		if mean_v > 0
 		{
-			a.energy -= 0.02 * f32(a.size)
-			a.energy += max(20.0 * (a.d - mean_v), 0.0)
+			a.energy -= 0.02 * f32(a.size) + 0.02 * energy
+			a.energy += max(food * (a.d - mean_v), 0.0)
 		}
 		a.age += 1
 	}
