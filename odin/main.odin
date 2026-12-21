@@ -15,7 +15,7 @@ SIZE_SCALE_MAX :: 1.5
 ROTATE_SPEED_MIN :: 0.2
 ROTATE_SPEED_MAX :: 0.8
 
-FOOD :: 20000.0
+FOOD :: 40
 
 
 bench_now :: proc() -> f64
@@ -46,11 +46,12 @@ measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 	fastest := 0
 	mean := f32(0)
 	mean_en := f32(0)
+	count := 0
 
 	for &a, i in animals
 	{
 		g := a.body
-		if a.oldx != 0 || a.oldy != 0
+		if a.age > 50
 		{
 			dx := geom[g].x - a.oldx
 			dy := geom[g].y - a.oldy
@@ -61,6 +62,7 @@ measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 			assert(!math.is_nan(dy), "dy")
 			a.d = math.sqrt_f32(dx * dx + dy * dy) / f32(a.age)
 			mean += a.d
+			count += 1
 			if a.d > max_v
 			{
 				max_v = a.d
@@ -70,7 +72,7 @@ measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 		mean_en += a.energy
 	}
 
-	return fastest, max_v, mean / f32(len(animals)), mean_en / f32(len(animals))
+	return fastest, max_v, mean / f32(count), mean_en / f32(len(animals))
 }
 
 main :: proc()
@@ -78,7 +80,7 @@ main :: proc()
 	uipars := UIParams \
 	{
 		zoom_min = 0.5,
-		zoom_max = 8.0,
+		zoom_max = 10.0,
 		window_w = 2000,
 		window_h = 1200,
 	}
@@ -97,9 +99,6 @@ main :: proc()
 	camera: rl.Camera2D
 	camera_init(&camera, uipars)
 
-	running := true
-	_ = running
-
 	now_sim := f64(0)
 	sim_dt := f64(0.001)
 	sim_t := f64(0)
@@ -115,6 +114,12 @@ main :: proc()
 	pop_count := 10000
 	shapes, geoms, animals, descs := create_ini_pop(pop_count, uipars.world_w, uipars.world_h)
 	colors := rnd_colors(len(geoms))
+
+	res_rows := uipars.window_h / 10
+	res_cols := uipars.window_w / 10
+	food := create_food(i32(uipars.world_w), i32(uipars.world_h), 10, 10000, 1)
+	resources := make([dynamic]Resource, 10000)
+
 	fluid := Fluid2D \
 	{
 		density      = 1,
@@ -145,28 +150,17 @@ main :: proc()
 
 	for !rl.WindowShouldClose()
 	{
-		if rl.IsMouseButtonDown(.LEFT)
-		{
-			delta := rl.GetMouseDelta()
-			camera_pan(&camera, uipars, delta.x, delta.y)
-		}
-		if rl.IsMouseButtonDown(.RIGHT)
-		{
-			camera_zoom_to(&camera, uipars, fastest_x, fastest_y)
-		}
+		handle_input(&camera, uipars, fastest_x, fastest_y)
 
-		wheel := rl.GetMouseWheelMove()
-		if wheel != 0.0
-		{
-			mouse := rl.GetMousePosition()
-			camera_zoom_at(&camera, uipars, mouse.x, mouse.y, wheel)
-		}
-
-		food_per := FOOD / f32(len(animals))
 		now_sim = bench_now()
+		for i in 0 ..< FOOD
+		{
+			add_rnd(food)
+		}
+
 		if t % SIM_ANIMAL_FREQ == 0
 		{
-			sim_step_animals(animals[:], shapes[:], t, mean_v, food_per)
+			sim_step_animals(animals[:], shapes[:], geoms[:], t, food, 15.0)
 		}
 
 		if t % SIM_POP_FREQ == 0
@@ -191,7 +185,7 @@ main :: proc()
 			fastest, max_v, mean_v, mean_en = measure(animals[:], geoms[:])
 			fmt.printf("fastest: %g, mean: %g\n", max_v, mean_v)
 			fmt.printf("energy: %g\n", mean_en)
-			fmt.printf("pop: %d -%d, +%d\n", len(animals), n_died, n_repr)
+			fmt.printf("%d\tpop: %d -%d, +%d\n", t / 100, len(animals), n_died, n_repr)
 			n_repr = 0
 			n_died = 0
 			fastest_x = geoms[animals[fastest].body].x
@@ -216,6 +210,7 @@ main :: proc()
 		render_count += 1
 
 		rl.EndMode2D()
+		draw_resource_points(food, camera, 0.5, uipars.window_w, uipars.window_h)
 		rl.EndDrawing()
 
 		t += 1

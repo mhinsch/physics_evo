@@ -13,6 +13,27 @@ UIParams :: struct
 	world_h:  int,
 }
 
+
+handle_input :: proc(camera: ^rl.Camera2D, uipars: UIParams, fx: f32, fy: f32)
+{
+	if rl.IsMouseButtonDown(.LEFT)
+	{
+		delta := rl.GetMouseDelta()
+		camera_pan(camera, uipars, delta.x, delta.y)
+	}
+	if rl.IsMouseButtonDown(.RIGHT)
+	{
+		camera_zoom_to(camera, uipars, fx, fy)
+	}
+
+	wheel := rl.GetMouseWheelMove()
+	if wheel != 0.0
+	{
+		mouse := rl.GetMousePosition()
+		camera_zoom_at(camera, uipars, mouse.x, mouse.y, wheel)
+	}
+}
+
 camera_init :: proc(camera: ^rl.Camera2D, pars: UIParams)
 {
 	camera.offset = rl.Vector2{f32(rl.GetRenderWidth()) / 2.0, f32(rl.GetRenderHeight()) / 2.0}

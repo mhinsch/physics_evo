@@ -1,6 +1,7 @@
 package main
 
 import "core:c"
+import "core:math"
 import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 
@@ -124,4 +125,56 @@ draw_bodies_fast :: proc(
 		origin := rl.Vector2{draw_r, draw_r}
 		rl.DrawTexturePro(circle_tex, src, dst, origin, 0, col)
 	}
+}
+
+
+draw_resource_points :: proc(
+	food: FoodSpace,
+	cam: rl.Camera2D,
+	r: f32,
+	screen_w: int,
+	screen_h: int,
+)
+{
+	rlgl.SetTexture(rlgl.GetTextureIdDefault())
+	rlgl.DisableBackfaceCulling()
+	rlgl.Begin(rlgl.TRIANGLES)
+
+	for x in 0 ..< food.nx
+	{
+		for y in 0 ..< food.ny
+		{
+			if check(food, x, y) <= 0
+			{
+				continue
+			}
+			px := x * food.scale + food.scale / 2
+			py := y * food.scale + food.scale / 2
+			sx := (f32(px) - cam.target.x) * cam.zoom + cam.offset.x
+			sy := (f32(py) - cam.target.y) * cam.zoom + cam.offset.y
+
+			// project and cull...
+			if sx < 0 || sx > f32(screen_w) || sy < 0 || sy > f32(screen_h)
+			{
+				continue
+			}
+
+			rlgl.Color4ub(0, 255, 0, 255)
+
+			x0 := sx - r
+			y0 := sy - r
+			x1 := sx + r
+			y1 := sy + r
+
+			rlgl.Vertex2f(f32(x0), f32(y0))
+			rlgl.Vertex2f(f32(x1), f32(y0))
+			rlgl.Vertex2f(f32(x1), f32(y1))
+
+			rlgl.Vertex2f(f32(x0), f32(y0))
+			rlgl.Vertex2f(f32(x1), f32(y1))
+			rlgl.Vertex2f(f32(x0), f32(y1))
+		}
+	}
+
+	rlgl.End()
 }

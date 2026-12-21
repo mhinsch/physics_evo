@@ -12,8 +12,8 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 	shape.material_density = rnd_f32() * 0.4 + 0.8
 	if parent_idx < 0
 	{
-		shape.geom.x = f32(rnd_f64() * f64(maxx))
-		shape.geom.y = f32(rnd_f64() * f64(maxy))
+		shape.geom.x = f32(rnd_f32() * f32(maxx))
+		shape.geom.y = f32(rnd_f32() * f32(maxy))
 	}
 	else
 	{
@@ -21,17 +21,17 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 		shape.geom.y = 0
 	}
 
-	shape.geom.angle = f32(rnd_f64() * 2 * f64(M_PI))
-	shape.parent_anchor_x = f32(2 * (rnd_f64() - 0.5))
-	shape.parent_anchor_y = f32(2 * (rnd_f64() - 0.5))
-	shape.child_hinge_x = f32(2 * (rnd_f64() - 0.5))
-	shape.child_hinge_y = f32(2 * (rnd_f64() - 0.5))
+	shape.geom.angle = rnd_f32() * 2 * M_PI
+	shape.parent_anchor_x = 2 * (rnd_f32() - 0.5)
+	shape.parent_anchor_y = 2 * (rnd_f32() - 0.5)
+	shape.child_hinge_x = 2 * (rnd_f32() - 0.5)
+	shape.child_hinge_y = 2 * (rnd_f32() - 0.5)
 
-	shape.rest_angle = f32(rnd_f64() * 2 * f64(M_PI))
-	shape.target_angle = f32(rnd_f64() * 2 * f64(M_PI))
-	shape.motor_force = f32(50 * rnd_f64())
-	shape.elasticity = f32(50 * rnd_f64())
-	shape.damping = f32(5 * rnd_f64())
+	shape.rest_angle = rnd_f32() * 2 * M_PI
+	shape.target_angle = rnd_f32() * 2 * M_PI
+	shape.motor_force = 50 * rnd_f32()
+	shape.elasticity = 50 * rnd_f32()
+	shape.damping = 5 * rnd_f32()
 
 	if pick < 0.3333
 	{

@@ -24,7 +24,14 @@ get_animal :: proc(pop: []$T, animal: Animal) -> []T
 }
 
 
-sim_step_animals :: proc(animals: []Animal, shapes: []Shape2D, t: int, mean_v: f32, food: f32)
+sim_step_animals :: proc(
+	animals: []Animal,
+	shapes: []Shape2D,
+	geoms: []Geometry,
+	t: int,
+	food: FoodSpace,
+	nutrition: f32,
+)
 {
 	for &a, i in animals
 	{
@@ -33,6 +40,8 @@ sim_step_animals :: proc(animals: []Animal, shapes: []Shape2D, t: int, mean_v: f
 
 		energy := f32(0.0)
 
+		mass := shapes[g].mass
+
 		for s := 1; s < a.size; s += 1
 		{
 			shapes[g + s].action =
@@ -40,13 +49,13 @@ sim_step_animals :: proc(animals: []Animal, shapes: []Shape2D, t: int, mean_v: f
 
 			energy += shapes[g + s].energy_used
 			shapes[g + s].energy_used = 0
+
+			mass += shapes[g + s].mass
 		}
 
-		if mean_v > 0
-		{
-			a.energy -= 0.02 * f32(a.size) + 0.02 * energy
-			a.energy += max(food * (a.d - mean_v), 0.0)
-		}
+		a.energy -= 0.004 * f32(math.sqrt(mass)) + 0.005 * energy
+		f := eat_s(food, i32(math.floor(geoms[g].x)), i32(math.floor(geoms[g].y)))
+		a.energy += f32(f) * nutrition
 		a.age += 1
 	}
 }
@@ -58,7 +67,7 @@ is_dead :: proc(animal: Animal) -> bool
 
 does_reproduce :: proc(animal: Animal, shapes: []Shape2D, gem: []Geometry) -> int
 {
-	if animal.energy > 5 && rnd_f32() < 0.1
+	if animal.energy > 5 && rnd_f32() < 0.05
 	{
 		return animal.size + int(rnd_f32() < 0.05 ? rnd_range(-1, 1) : 0)
 	}
@@ -154,6 +163,8 @@ reproduce :: proc(
 		copy(descs, p_descs)
 	}
 
+	mutate_shapes(descs)
+
 	descs[0].geom.x = p_geoms[0].x + rnd_f32() * 5 - 2.5
 	descs[0].geom.y = p_geoms[0].y + rnd_f32() * 5 - 2.5
 	descs[0].geom.angle = rnd_f32() * math.PI
@@ -163,6 +174,79 @@ reproduce :: proc(
 	animal.oldy = geoms[0].y
 	animal.age = 1
 	animal.d = 0
+}
+
+mutate_shapes :: proc(descs: []ShapeDesc)
+{
+	for &d in descs
+	{
+		if rnd_f32() > 0.05
+		{
+			continue
+		}
+
+		mutate_property(&d.material_density, 0.1, 0.4, 1.4)
+		mutate_property(&d.parent_anchor_x, 0.1, -0.5, 1.5)
+		mutate_property(&d.parent_anchor_y, 0.1, -0.5, 1.5)
+		mutate_property(&d.child_hinge_x, 0.1, -0.5, 1.5)
+		mutate_property(&d.child_hinge_y, 0.1, -0.5, 1.5)
+
+		mutate_property(&d.rest_angle, 0.2, 0, 2 * M_PI)
+		mutate_property(&d.target_angle, 0.2, 0, 2 * M_PI)
+
+		mutate_property(&d.motor_force, 3, 1, 60)
+		mutate_property(&d.elasticity, 3, 1, 60)
+		mutate_property(&d.damping, 0.5, 0.1, 6)
+
+		switch (d.geom.type)
+		{
+		case SHAPE_RECT:
+			if rnd_f32() < 0.5
+			{
+				mutate_property(
+					&d.geom.geom.rect.w,
+					0.1,
+					1.0 / d.geom.geom.rect.h,
+					21.0 / d.geom.geom.rect.h,
+				)
+			}
+			else
+			{
+				mutate_property(
+					&d.geom.geom.rect.h,
+					0.1,
+					1.0 / d.geom.geom.rect.w,
+					21.0 / d.geom.geom.rect.w,
+				)
+			}
+		case SHAPE_CIRCLE:
+			mutate_property(&d.geom.geom.circle.r, 0.05, 0.6, 3.0)
+		case SHAPE_TRIANGLE:
+			if rnd_f32() < 0.5
+			{
+				mutate_property(
+					&d.geom.geom.tri.base,
+					0.1,
+					1.0 / d.geom.geom.tri.height,
+					21.0 / d.geom.geom.tri.height,
+				)
+			}
+			else
+			{
+				mutate_property(
+					&d.geom.geom.tri.height,
+					0.1,
+					1.0 / d.geom.geom.tri.base,
+					21.0 / d.geom.geom.tri.base,
+				)
+			}
+		}
+	}
+}
+
+mutate_property :: proc(prop: ^$T, s: T, mi: T, ma: T)
+{
+	prop^ = clamp(prop^ + T(f32_n(0, s)), mi, ma)
 }
 
 mutate :: proc(animal: ^Animal)
