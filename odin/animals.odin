@@ -167,8 +167,8 @@ reproduce :: proc(
 
 mutate :: proc(animal: ^Animal)
 {
-	animal.amplitude_b += f32_n(0, 0.1)
-	animal.amplitude_t += f32_n(0, 0.1)
-	animal.period_b += f32_n(0, 1)
-	animal.period_t += f32_n(0, 0.3)
+	if rnd_f32() < 0.1 do animal.amplitude_b += f32_n(0, 0.1)
+	if rnd_f32() < 0.1 do animal.amplitude_t += f32_n(0, 0.1)
+	if rnd_f32() < 0.1 do animal.period_b += f32_n(0, 1)
+	if rnd_f32() < 0.1 do animal.period_t += f32_n(0, 0.3)
 }
