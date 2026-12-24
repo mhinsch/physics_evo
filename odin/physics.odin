@@ -125,11 +125,24 @@ rot2d_cached :: proc(x, y, c, s: f32) -> (ox, oy: f32)
 	return c * x - s * y, s * x + c * y
 }
 
-/* Assumes `bodies` is ordered topologically (parents appear before children).
- */
 sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32, pos_iters: int)
 {
-	if len(shapes) <= 0 || dt <= 0.0
+	sim_step_range(shapes, geoms, 0, len(shapes), fluid, dt, pos_iters)
+}
+
+/* Assumes `shapes` is ordered topologically (parents appear before children),
+ * and that [start, end) begins and ends on whole-animal boundaries.
+ */
+sim_step_range :: proc(
+	shapes: []Shape2D,
+	geoms: []Geometry,
+	start, end: int,
+	fluid: ^Fluid2D,
+	dt: f32,
+	pos_iters: int,
+)
+{
+	if end <= start || dt <= 0.0
 	{
 		return
 	}
@@ -143,8 +156,9 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 	 * Parents appear before children, so each parent's own torque is initialized
 	 * before any child adds its hinge reaction torque.
 	 */
-	for &shape, i in shapes
+	for i := start; i < end; i += 1
 	{
+		shape := &shapes[i]
 		geom := &geoms[i]
 		shape.fx = shape.mass * fluid.gx
 		shape.fy = shape.mass * fluid.gy
@@ -213,8 +227,9 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 	}
 
 	/* 2. Semi-implicit Euler velocity integration */
-	for &shape in shapes
+	for i := start; i < end; i += 1
 	{
+		shape := &shapes[i]
 		shape.vx += shape.fx * shape.inv_mass * dt
 		shape.vy += shape.fy * shape.inv_mass * dt
 		shape.omega += shape.torque * shape.inv_inertia * dt
@@ -227,7 +242,7 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 	vel_iters := max(2, pos_iters)
 	for iter := 0; iter < vel_iters; iter += 1
 	{
-		for i := 0; i < len(shapes); i += 1
+		for i := start; i < end; i += 1
 		{
 			shape := &shapes[i]
 			if shape.parent_idx < 0
@@ -291,8 +306,9 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 
 	/* 5. Integrate positions using the constrained velocities. And
 	move shapes back into world area. */
-	for &shape, i in shapes
+	for i := start; i < end; i += 1
 	{
+		shape := &shapes[i]
 		geom := &geoms[i]
 
 		geom.x += shape.vx * dt - dx
@@ -354,8 +370,9 @@ sim_step :: proc(shapes: []Shape2D, geoms: []Geometry, fluid: ^Fluid2D, dt: f32,
 	 */
 	for iter := 0; iter < pos_iters; iter += 1
 	{
-		for &shape, i in shapes
+		for i := start; i < end; i += 1
 		{
+			shape := &shapes[i]
 			if shape.parent_idx < 0
 			{
 				continue

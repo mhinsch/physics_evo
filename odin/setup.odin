@@ -73,6 +73,8 @@ create_rnd_animal :: proc(idx: int, size: int) -> Animal
 		amplitude_b = f32(rnd_f64() * 3),
 		period_t = f32(rnd_f64() * 20),
 		period_b = f32(rnd_f64() * 10),
+		min_energy = 5.0,
+		energy_share = 0.5,
 	}
 }
 

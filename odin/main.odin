@@ -15,8 +15,6 @@ SIZE_SCALE_MAX :: 1.5
 ROTATE_SPEED_MIN :: 0.2
 ROTATE_SPEED_MAX :: 0.8
 
-FOOD :: 40
-
 
 bench_now :: proc() -> f64
 {
@@ -103,6 +101,7 @@ main :: proc()
 	sim_dt := f64(0.001)
 	sim_t := f64(0)
 	sim_count := 0
+	fast_fps := false
 
 	now_render := f64(0)
 	render_dt := f64(0)
@@ -111,7 +110,7 @@ main :: proc()
 
 	t := 0
 
-	pop_count := 10000
+	pop_count := 30000
 	shapes, geoms, animals, descs := create_ini_pop(pop_count, uipars.world_w, uipars.world_h)
 	colors := rnd_colors(len(geoms))
 
@@ -119,6 +118,7 @@ main :: proc()
 	res_cols := uipars.window_w / 10
 	food := create_food(i32(uipars.world_w), i32(uipars.world_h), 10, 10000, 1)
 	resources := make([dynamic]Resource, 10000)
+	n_food := 20
 
 	fluid := Fluid2D \
 	{
@@ -136,6 +136,10 @@ main :: proc()
 
 	circle := make_circle_texture(256)
 
+	physics_pool: PhysicsPool
+	physics_pool_init(&physics_pool)
+	defer physics_pool_destroy(&physics_pool)
+
 	speedup := 5
 
 	fastest := 0
@@ -150,10 +154,10 @@ main :: proc()
 
 	for !rl.WindowShouldClose()
 	{
-		handle_input(&camera, uipars, fastest_x, fastest_y)
+		handle_input(&camera, uipars, fastest_x, fastest_y, &n_food, &fast_fps)
 
 		now_sim = bench_now()
-		for i in 0 ..< FOOD
+		for i in 0 ..< n_food
 		{
 			add_rnd(food)
 		}
@@ -170,10 +174,7 @@ main :: proc()
 			n_repr += n_p
 		}
 
-		for s in 0 ..< speedup
-		{
-			sim_step(shapes[:], geoms[:], &fluid, 0.01, 3)
-		}
+		physics_pool_run(&physics_pool, shapes[:], geoms[:], animals[:], &fluid, 0.01, 3, speedup)
 		sim_dt = bench_now() - now_sim
 		sim_t += sim_dt
 
@@ -184,7 +185,7 @@ main :: proc()
 			sim_count = 0
 			fastest, max_v, mean_v, mean_en = measure(animals[:], geoms[:])
 			fmt.printf("fastest: %g, mean: %g\n", max_v, mean_v)
-			fmt.printf("energy: %g\n", mean_en)
+			fmt.printf("%d food, energy: %g\n", n_food, mean_en)
 			fmt.printf("%d\tpop: %d -%d, +%d\n", t / 100, len(animals), n_died, n_repr)
 			n_repr = 0
 			n_died = 0

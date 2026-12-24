@@ -5,16 +5,18 @@ import "core:math"
 
 Animal :: struct
 {
-	body:        int,
-	size:        int,
-	oldx, oldy:  f32,
-	d:           f32,
-	age:         int,
-	energy:      f32,
-	amplitude_b: f32,
-	amplitude_t: f32,
-	period_t:    f32,
-	period_b:    f32,
+	body:         int,
+	size:         int,
+	oldx, oldy:   f32,
+	d:            f32,
+	age:          int,
+	energy:       f32,
+	min_energy:   f32,
+	energy_share: f32,
+	amplitude_b:  f32,
+	amplitude_t:  f32,
+	period_t:     f32,
+	period_b:     f32,
 }
 
 
@@ -67,7 +69,7 @@ is_dead :: proc(animal: Animal) -> bool
 
 does_reproduce :: proc(animal: Animal, shapes: []Shape2D, gem: []Geometry) -> int
 {
-	if animal.energy > 5 && rnd_f32() < 0.05
+	if animal.energy > animal.min_energy && rnd_f32() < 0.05
 	{
 		return animal.size + int(rnd_f32() < 0.05 ? rnd_range(-1, 1) : 0)
 	}
@@ -87,8 +89,9 @@ reproduce :: proc(
 	idx: int,
 )
 {
-	animal.energy /= 2.0
-	parent.energy /= 2.0
+	animal.energy -= 0.5
+	animal.energy = parent.energy * parent.energy_share
+	parent.energy -= parent.energy * parent.energy_share
 
 	mutate(animal)
 	if animal.size < parent.size
@@ -255,4 +258,6 @@ mutate :: proc(animal: ^Animal)
 	if rnd_f32() < 0.1 do animal.amplitude_t += f32_n(0, 0.1)
 	if rnd_f32() < 0.1 do animal.period_b += f32_n(0, 1)
 	if rnd_f32() < 0.1 do animal.period_t += f32_n(0, 0.3)
+	if rnd_f32() < 0.1 do mutate_property(&animal.min_energy, 2, 5, 100)
+	if rnd_f32() < 0.1 do mutate_property(&animal.energy_share, 0.05, 0.01, 0.99)
 }

@@ -14,7 +14,14 @@ UIParams :: struct
 }
 
 
-handle_input :: proc(camera: ^rl.Camera2D, uipars: UIParams, fx: f32, fy: f32)
+handle_input :: proc(
+	camera: ^rl.Camera2D,
+	uipars: UIParams,
+	fx: f32,
+	fy: f32,
+	nf: ^int,
+	fast_fps: ^bool,
+)
 {
 	if rl.IsMouseButtonDown(.LEFT)
 	{
@@ -31,6 +38,72 @@ handle_input :: proc(camera: ^rl.Camera2D, uipars: UIParams, fx: f32, fy: f32)
 	{
 		mouse := rl.GetMousePosition()
 		camera_zoom_at(camera, uipars, mouse.x, mouse.y, wheel)
+	}
+
+	/* Keyboard camera controls */
+	dt := rl.GetFrameTime()
+	pan_speed := 600.0 * dt
+	pan_x := f32(0.0)
+	pan_y := f32(0.0)
+
+	if rl.IsKeyDown(.W) || rl.IsKeyDown(.UP)
+	{
+		pan_y += pan_speed
+	}
+	if rl.IsKeyDown(.S) || rl.IsKeyDown(.DOWN)
+	{
+		pan_y -= pan_speed
+	}
+	if rl.IsKeyDown(.A) || rl.IsKeyDown(.LEFT)
+	{
+		pan_x += pan_speed
+	}
+	if rl.IsKeyDown(.D) || rl.IsKeyDown(.RIGHT)
+	{
+		pan_x -= pan_speed
+	}
+	if pan_x != 0.0 || pan_y != 0.0
+	{
+		camera_pan(camera, uipars, pan_x, pan_y)
+	}
+
+	zoom_in := rl.IsKeyDown(.EQUAL) || rl.IsKeyDown(.KP_ADD)
+	zoom_out := rl.IsKeyDown(.MINUS) || rl.IsKeyDown(.KP_SUBTRACT)
+	if zoom_in || zoom_out
+	{
+		zoom_factor := 1.0 + 2.0 * dt
+		if !zoom_in
+		{
+			zoom_factor = 1.0 / zoom_factor
+		}
+		camera_zoom_center(camera, uipars, zoom_factor)
+	}
+
+	if rl.IsKeyPressed(.R)
+	{
+		camera_init(camera, uipars)
+	}
+
+	if rl.IsKeyPressed(.F)
+	{
+		if fast_fps^
+		{
+			rl.SetTargetFPS(60)
+			fast_fps^ = false
+		}
+		else
+		{
+			rl.SetTargetFPS(0)
+			fast_fps^ = true
+		}
+	}
+	if rl.IsKeyPressed(.M)
+	{
+		nf^ += 1
+	}
+	if rl.IsKeyPressed(.N)
+	{
+		nf^ -= 1
 	}
 }
 
@@ -97,5 +170,15 @@ camera_zoom_to :: proc(camera: ^rl.Camera2D, pars: UIParams, world_x: f32, world
 	camera.zoom = new_zoom
 	camera.target.x = world_x
 	camera.target.y = world_y
+	camera_clamp(camera, pars)
+}
+
+camera_zoom_center :: proc(camera: ^rl.Camera2D, pars: UIParams, factor: f32)
+{
+	old_zoom := camera.zoom
+	new_zoom := clamp(old_zoom * factor, pars.zoom_min, pars.zoom_max)
+
+	/* Zoom around the center of the viewport, keeping the target fixed. */
+	camera.zoom = new_zoom
 	camera_clamp(camera, pars)
 }
