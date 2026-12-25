@@ -3,6 +3,8 @@ package main
 import "core:math"
 import rl "vendor:raylib"
 
+import "core:fmt"
+
 UIParams :: struct
 {
 	zoom_min: f32,
@@ -21,6 +23,7 @@ handle_input :: proc(
 	fy: f32,
 	nf: ^int,
 	fast_fps: ^bool,
+	do_render: ^bool,
 )
 {
 	if rl.IsMouseButtonDown(.LEFT)
@@ -104,6 +107,11 @@ handle_input :: proc(
 	if rl.IsKeyPressed(.N)
 	{
 		nf^ -= 1
+	}
+	if rl.IsKeyPressed(.B)
+	{
+		do_render^ = !(do_render^)
+		fmt.printf("render %s\n", (do_render^ ? "on" : "off"))
 	}
 }
 

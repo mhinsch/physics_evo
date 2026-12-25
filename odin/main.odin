@@ -102,6 +102,7 @@ main :: proc()
 	sim_t := f64(0)
 	sim_count := 0
 	fast_fps := false
+	do_render := true
 
 	now_render := f64(0)
 	render_dt := f64(0)
@@ -154,7 +155,7 @@ main :: proc()
 
 	for !rl.WindowShouldClose()
 	{
-		handle_input(&camera, uipars, fastest_x, fastest_y, &n_food, &fast_fps)
+		handle_input(&camera, uipars, fastest_x, fastest_y, &n_food, &fast_fps, &do_render)
 
 		now_sim = bench_now()
 		for i in 0 ..< n_food
@@ -194,26 +195,28 @@ main :: proc()
 		}
 		sim_count += 1
 
-		rl.BeginDrawing()
-		rl.BeginMode2D(camera)
-		rl.ClearBackground(rl.Color{20, 20, 20, 255})
-
-		now_render = bench_now()
-		draw_bodies_fast(geoms[:], colors[:], circle, camera)
-		render_dt = bench_now() - now_render
-		render_t += render_dt
-		if render_count >= MEASURE_C
+		if do_render
 		{
-			fmt.printf("render: %g\n", render_t / f64(render_count))
-			render_t = 0
-			render_count = 0
+			rl.BeginDrawing()
+			rl.BeginMode2D(camera)
+			rl.ClearBackground(rl.Color{20, 20, 20, 255})
+
+			now_render = bench_now()
+			draw_bodies_fast(geoms[:], colors[:], circle, camera)
+			render_dt = bench_now() - now_render
+			render_t += render_dt
+			if render_count >= MEASURE_C
+			{
+				fmt.printf("render: %g\n", render_t / f64(render_count))
+				render_t = 0
+				render_count = 0
+			}
+			render_count += 1
+
+			rl.EndMode2D()
+			draw_resource_points(food, camera, 0.5, uipars.window_w, uipars.window_h)
+			rl.EndDrawing()
 		}
-		render_count += 1
-
-		rl.EndMode2D()
-		draw_resource_points(food, camera, 0.5, uipars.window_w, uipars.window_h)
-		rl.EndDrawing()
-
 		t += 1
 	}
 

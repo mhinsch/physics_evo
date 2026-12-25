@@ -26,6 +26,12 @@ get_animal :: proc(pop: []$T, animal: Animal) -> []T
 }
 
 
+shape_storage :: proc(s: Shape2D, t: ShapeType) -> f32
+{
+	return s.mass * (t == SHAPE_CIRCLE ? 3.0 : 1.0)
+}
+
+
 sim_step_animals :: proc(
 	animals: []Animal,
 	shapes: []Shape2D,
@@ -43,6 +49,7 @@ sim_step_animals :: proc(
 		energy := f32(0.0)
 
 		mass := shapes[g].mass
+		storage := shape_storage(shapes[g], geoms[g].type)
 
 		for s := 1; s < a.size; s += 1
 		{
@@ -53,11 +60,13 @@ sim_step_animals :: proc(
 			shapes[g + s].energy_used = 0
 
 			mass += shapes[g + s].mass
+			storage += shape_storage(shapes[g + s], geoms[g + s].type)
 		}
 
 		a.energy -= 0.004 * f32(math.sqrt(mass)) + 0.005 * energy
 		f := eat_s(food, i32(math.floor(geoms[g].x)), i32(math.floor(geoms[g].y)))
 		a.energy += f32(f) * nutrition
+		a.energy = min(a.energy, 2 * storage)
 		a.age += 1
 	}
 }
