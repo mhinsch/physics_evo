@@ -1,5 +1,6 @@
 package main
 
+import "base:intrinsics"
 import "core:math"
 import rl "vendor:raylib"
 
@@ -361,7 +362,14 @@ mutate_segments :: proc(segments: []Segment)
 
 mutate_property :: proc(prop: ^$T, s: T, mi: T, ma: T)
 {
-	prop^ = clamp(prop^ + T(f32_n(0, s)), mi, ma)
+	when intrinsics.type_is_integer(T)
+	{
+		prop^ = clamp(prop^ + T(math.floor(f32_n(0, f32(s)))), mi, ma)
+	}
+	else
+	{
+		prop^ = clamp(prop^ + T(f32_n(0, s)), mi, ma)
+	}
 }
 
 mutate :: proc(animal: ^Animal)
