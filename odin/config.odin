@@ -4,7 +4,6 @@ import "core:encoding/ini"
 import "core:flags"
 import "core:fmt"
 import "core:os"
-import "core:strconv"
 import "core:strings"
 
 DEFAULT_CONFIG_PATH :: "config.ini"
@@ -108,142 +107,10 @@ trim_quotes :: proc(s: string) -> string
 	return s
 }
 
-apply_ini_value :: proc(cfg: ^Config, key, raw_value: string) -> bool
-{
-	value := trim_quotes(raw_value)
-
-	switch key
-	{
-	case "window_width":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.window_width = v
-	case "window_height":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.window_height = v
-	case "target_fps":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.target_fps = v
-	case "zoom_min":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.zoom_min = v
-	case "zoom_max":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.zoom_max = v
-
-	case "population":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.population = v
-	case "eels":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.eels = v
-	case "max_shapes":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.max_shapes = v
-	case "speedup":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.speedup = v
-	case "sim_animal_freq":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.sim_animal_freq = v
-	case "sim_pop_freq":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.sim_pop_freq = v
-	case "dt":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.dt = v
-	case "pos_iters":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.pos_iters = v
-
-	case "food":
-		v, ok := strconv.parse_int(value)
-		if !ok
-		{return false}
-		cfg.food = v
-	case "nutrition":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.nutrition = v
-	case "upkeep_cost":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.upkeep_cost = v
-	case "movement_cost":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.movement_cost = v
-
-	case "fluid_density":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.fluid_density = v
-	case "drag_normal":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.drag_normal = v
-	case "drag_tangent":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.drag_tangent = v
-	case "rot_drag":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.rot_drag = v
-	case "gravity_x":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.gravity_x = v
-	case "gravity_y":
-		v, ok := strconv.parse_f32(value)
-		if !ok
-		{return false}
-		cfg.gravity_y = v
-
-	case:
-		return false
-	}
-
-	return true
-}
-
-/* Loads an INI file into cfg. Only keys present in the file are modified;
- * missing keys leave the existing defaults/config values untouched.
+/* Converts INI entries into flag arguments so core:flags handles all field
+ * lookup, type parsing, validation, and error messages.
  */
-load_ini_file :: proc(cfg: ^Config, path: string) -> bool
+load_ini_file_args :: proc(path: string, out: ^[dynamic]string) -> bool
 {
 	data, err := os.read_entire_file(path, context.allocator)
 	if err != nil
@@ -256,17 +123,19 @@ load_ini_file :: proc(cfg: ^Config, path: string) -> bool
 	it := ini.iterator_from_string(string(data))
 	for
 	{
-		key, value, ok := ini.iterate(&it)
+		key, raw_value, ok := ini.iterate(&it)
 		if !ok
 		{
 			break
 		}
 
-		if !apply_ini_value(cfg, key, value)
+		flag_key, allocated := strings.replace_all(key, "_", "-", context.allocator)
+		arg := fmt.aprintf("--%s=%s", flag_key, trim_quotes(raw_value))
+		if allocated
 		{
-			fmt.eprintfln("config: invalid key/value in %q: %s = %s", path, key, value)
-			return false
+			delete(flag_key)
 		}
+		append(out, arg)
 	}
 
 	return true
@@ -320,11 +189,20 @@ load_config :: proc(args: []string) -> Config
 		path = DEFAULT_CONFIG_PATH
 	}
 
+	file_args := make([dynamic]string)
+	defer {
+		for arg in file_args
+		{
+			delete(arg)
+		}
+		delete(file_args)
+	}
+
 	if path != ""
 	{
 		if os.exists(path)
 		{
-			if !load_ini_file(&cfg, path)
+			if !load_ini_file_args(path, &file_args)
 			{
 				os.exit(1)
 			}
@@ -336,8 +214,25 @@ load_config :: proc(args: []string) -> Config
 		}
 	}
 
-	/* CLI arguments are applied last, so they override the file and defaults. */
-	flags.parse_or_exit(&cfg, args, .Unix)
+	/* File-derived flags come first, then actual CLI arguments, so CLI wins. */
+	combined_args := make([dynamic]string, 0, len(file_args) + len(args))
+	defer delete(combined_args)
+
+	program := len(args) > 0 ? args[0] : "physics_evo"
+	append(&combined_args, program)
+	for arg in file_args
+	{
+		append(&combined_args, arg)
+	}
+	if len(args) > 1
+	{
+		for arg in args[1:]
+		{
+			append(&combined_args, arg)
+		}
+	}
+
+	flags.parse_or_exit(&cfg, combined_args[:], .Unix)
 
 	if !validate_config(&cfg)
 	{
