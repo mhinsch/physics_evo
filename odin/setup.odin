@@ -80,9 +80,10 @@ create_rnd_animal :: proc(idx: int, size: int) -> Animal
 
 create_ini_pop :: proc(
 	n: int,
+	n_eels: int,
 	maxx: int,
 	maxy: int,
-	max_size: i32 = 7,
+	max_size: i32,
 ) -> (
 	[dynamic]Shape2D,
 	[dynamic]Geometry,

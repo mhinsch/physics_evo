@@ -16,6 +16,23 @@ UIParams :: struct
 }
 
 
+rnd_colors :: proc(n: int) -> [dynamic]rl.Color
+{
+	colors := make([dynamic]rl.Color, n)
+	for c := 0; c < n; c += 1
+	{
+		colors[c] = rl.Color {
+			u8(100 + rnd_range(0, 150)),
+			u8(100 + rnd_range(0, 150)),
+			u8(100 + rnd_range(0, 150)),
+			255,
+		}
+	}
+
+	return colors
+}
+
+
 handle_input :: proc(
 	camera: ^rl.Camera2D,
 	uipars: UIParams,

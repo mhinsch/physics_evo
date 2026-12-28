@@ -3,12 +3,11 @@ package main
 import "core:c"
 import "core:fmt"
 import "core:math"
+import "core:os"
 import "core:time"
 import rl "vendor:raylib"
 
 MEASURE_C :: 100
-SIM_ANIMAL_FREQ :: 3
-SIM_POP_FREQ :: 10
 
 SIZE_SCALE_MIN :: 2.0 / 3.0
 SIZE_SCALE_MAX :: 1.5
@@ -21,22 +20,6 @@ bench_now :: proc() -> f64
 	return f64(time.tick_now()._nsec) * 1e-9
 }
 
-
-rnd_colors :: proc(n: int) -> [dynamic]rl.Color
-{
-	colors := make([dynamic]rl.Color, n)
-	for c := 0; c < n; c += 1
-	{
-		colors[c] = rl.Color {
-			u8(100 + rnd_range(0, 150)),
-			u8(100 + rnd_range(0, 150)),
-			u8(100 + rnd_range(0, 150)),
-			255,
-		}
-	}
-
-	return colors
-}
 
 measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 {
@@ -75,24 +58,21 @@ measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 
 main :: proc()
 {
+	config := load_config(os.args)
 	uipars := UIParams \
 	{
-		zoom_min = 0.5,
-		zoom_max = 10.0,
-		window_w = 2000,
-		window_h = 1200,
+		zoom_min = config.zoom_min,
+		zoom_max = config.zoom_max,
+		window_w = config.window_width,
+		window_h = config.window_height,
 	}
 
 	uipars.world_w = uipars.window_w * 2
 	uipars.world_h = uipars.window_h * 2
 
-	rl.InitWindow(
-		c.int(uipars.window_w),
-		c.int(uipars.window_h),
-		"Raylib v5 (atlas+cull) - 10000 shapes",
-	)
+	rl.InitWindow(c.int(uipars.window_w), c.int(uipars.window_h), "Pysics Evo")
 	rl.SetWindowPosition(80, 80)
-	rl.SetTargetFPS(60)
+	rl.SetTargetFPS(i32(config.target_fps))
 
 	camera: rl.Camera2D
 	camera_init(&camera, uipars)
@@ -111,11 +91,12 @@ main :: proc()
 
 	t := 0
 
-	pop_count := 30000
 	shapes, geoms, segments, animals, descs := create_ini_pop(
-		pop_count,
+		config.population,
+		config.eels,
 		uipars.world_w,
 		uipars.world_h,
+		i32(config.max_shapes),
 	)
 	colors := rnd_colors(len(geoms))
 
@@ -123,16 +104,15 @@ main :: proc()
 	res_cols := uipars.window_w / 10
 	food := create_ini_food(i32(uipars.world_w), i32(uipars.world_h), 10, 50000, 1)
 	resources := make([dynamic]Resource, 10000)
-	n_food := 20
-
+	n_food := config.food
 	fluid := Fluid2D \
 	{
-		density      = 1,
-		drag_normal  = 1.2,
-		drag_tangent = 0.1,
-		rot_drag     = 0.15,
-		gx           = 0,
-		gy           = 0,
+		density      = config.fluid_density,
+		drag_normal  = config.drag_normal,
+		drag_tangent = config.drag_tangent,
+		rot_drag     = config.rot_drag,
+		gx           = config.gravity_x,
+		gy           = config.gravity_y,
 		flow_vx      = 0.0,
 		flow_vy      = 0.0,
 		max_x        = f32(uipars.world_w),
@@ -156,6 +136,7 @@ main :: proc()
 
 	n_repr := 0
 	n_died := 0
+	nutrition := config.nutrition
 
 	for !rl.WindowShouldClose()
 	{
@@ -167,19 +148,38 @@ main :: proc()
 			add_rnd(food)
 		}
 
-		if t % SIM_ANIMAL_FREQ == 0
+		if t % config.sim_animal_freq == 0
 		{
-			sim_step_animals(animals[:], shapes[:], geoms[:], segments[:], t, food, 25.0)
+			sim_step_animals(
+				animals[:],
+				shapes[:],
+				geoms[:],
+				segments[:],
+				t,
+				food,
+				nutrition,
+				config.upkeep_cost,
+				config.movement_cost,
+			)
 		}
 
-		if t % SIM_POP_FREQ == 0
+		if t % config.sim_pop_freq == 0
 		{
 			n_m, n_p := pop_sim_step(&animals, &shapes, &geoms, &segments, &descs)
 			n_died += n_m
 			n_repr += n_p
 		}
 
-		physics_pool_run(&physics_pool, shapes[:], geoms[:], animals[:], &fluid, 0.01, 3, speedup)
+		physics_pool_run(
+			&physics_pool,
+			shapes[:],
+			geoms[:],
+			animals[:],
+			&fluid,
+			config.dt,
+			config.pos_iters,
+			config.speedup,
+		)
 		sim_dt = bench_now() - now_sim
 		sim_t += sim_dt
 
@@ -199,28 +199,25 @@ main :: proc()
 		}
 		sim_count += 1
 
-		if do_render
+		rl.BeginDrawing()
+		rl.BeginMode2D(camera)
+		rl.ClearBackground(rl.Color{20, 20, 20, 255})
+
+		now_render = bench_now()
+		draw_bodies_fast(geoms[:], colors[:], circle, camera)
+		render_dt = bench_now() - now_render
+		render_t += render_dt
+		if render_count >= MEASURE_C
 		{
-			rl.BeginDrawing()
-			rl.BeginMode2D(camera)
-			rl.ClearBackground(rl.Color{20, 20, 20, 255})
-
-			now_render = bench_now()
-			draw_bodies_fast(geoms[:], colors[:], circle, camera)
-			render_dt = bench_now() - now_render
-			render_t += render_dt
-			if render_count >= MEASURE_C
-			{
-				fmt.printf("render: %g\n", render_t / f64(render_count))
-				render_t = 0
-				render_count = 0
-			}
-			render_count += 1
-
-			rl.EndMode2D()
-			draw_resource_points(food, camera, 0.5, uipars.window_w, uipars.window_h)
-			rl.EndDrawing()
+			fmt.printf("render: %g\n", render_t / f64(render_count))
+			render_t = 0
+			render_count = 0
 		}
+		render_count += 1
+
+		rl.EndMode2D()
+		draw_resource_points(food, camera, 0.5, uipars.window_w, uipars.window_h)
+		rl.EndDrawing()
 		t += 1
 	}
 

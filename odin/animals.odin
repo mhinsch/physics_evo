@@ -104,6 +104,8 @@ sim_step_animals :: proc(
 	t: int,
 	food: FoodSpace,
 	nutrition: f32,
+	upkeep_cost: f32,
+	movement_cost: f32,
 )
 {
 	for &a, i in animals
@@ -134,7 +136,7 @@ sim_step_animals :: proc(
 			}
 		}
 
-		a.energy -= 0.004 * f32(math.sqrt(mass)) + 0.005 * energy
+		a.energy -= upkeep_cost * f32(math.sqrt(mass)) + movement_cost * energy
 		a.energy = min(a.energy, 2 * storage)
 		a.age += 1
 	}
