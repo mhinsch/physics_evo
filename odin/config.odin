@@ -44,7 +44,7 @@ default_config :: proc() -> Config
 		window_height = 1200,
 		target_fps = 60,
 		zoom_min = 0.5,
-		zoom_max = 10.0,
+		zoom_max = 15.0,
 		population = 30000,
 		eels = 5000,
 		max_shapes = 7,
@@ -190,7 +190,8 @@ load_config :: proc(args: []string) -> Config
 	}
 
 	file_args := make([dynamic]string)
-	defer {
+	defer
+	{
 		for arg in file_args
 		{
 			delete(arg)
