@@ -19,15 +19,15 @@ segment_pattern_value :: proc(seg_type: SegmentType, u, v: f32) -> f32
 	{
 	case SEG_MOUTH:
 		/* Horizontal teeth-like bands. */
-		return fract(v * 4.0) < 0.35 ? 0.35 : 1.0
+		return u > 0.5 ? (fract(v * 4.0) < 0.35 ? 0.35 : 1.0) : 1.0
 	case SEG_STORAGE:
 		/* Dotted grid. */
-		du := fract(u * 4.0) - 0.5
-		dv := fract(v * 4.0) - 0.5
+		du := fract(u * 2.0) - 0.5
+		dv := fract(v * 2.0) - 0.5
 		return du * du + dv * dv < 0.10 ? 1.0 : 0.40
 	case SEG_MOVE:
 		/* Diagonal stripes. */
-		return fract((u + v) * 4.0) < 0.35 ? 0.35 : 1.0
+		return (fract((u + v) * 4.0) < 0.5) || (abs(fract((u - v) * 4.0)) < 0.5) ? 0.35 : 1.0
 	case SEG_NONE:
 		return 1.0
 	}
@@ -43,11 +43,7 @@ make_segment_atlas :: proc(cell_size: int) -> rl.Texture2D
 	cell := max(cell_size, 8)
 	width := cell * SEGMENT_ATLAS_COLS
 	height := cell * SEGMENT_ATLAS_ROWS
-	img := rl.GenImageColor(
-		c.int(width),
-		c.int(height),
-		rl.Color{255, 255, 255, 0},
-	)
+	img := rl.GenImageColor(c.int(width), c.int(height), rl.Color{255, 255, 255, 0})
 
 	for row in 0 ..< SEGMENT_ATLAS_ROWS
 	{
@@ -193,6 +189,9 @@ draw_bodies_fast :: proc(
 			tex_vertex(v2, u0, dv)
 		}
 		else // SHAPE_CIRCLE
+
+
+		
 		{
 			r := b.geom.circle.r
 			p0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -r, -r)
