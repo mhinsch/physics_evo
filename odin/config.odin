@@ -155,7 +155,7 @@ validate_config :: proc(cfg: ^Config) -> bool
 		fmt.eprintfln("config: invalid zoom range")
 		return false
 	}
-	if cfg.population < 0 || cfg.eels < 0 || cfg.eels > cfg.population
+	if cfg.ini_population < 0 || cfg.eels < 0 || cfg.eels > cfg.ini_population
 	{
 		fmt.eprintfln("config: invalid population/eels count")
 		return false
@@ -193,6 +193,7 @@ load_config :: proc(args: []string) -> Config
 
 	file_args := make([dynamic]string)
 	defer
+
 
 	
 	{
