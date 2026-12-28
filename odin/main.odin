@@ -92,7 +92,8 @@ main :: proc()
 	t := 0
 
 	shapes, geoms, segments, animals, descs := create_ini_pop(
-		config.population,
+		config.ini_population,
+		config.max_population,
 		config.eels,
 		uipars.world_w,
 		uipars.world_h,

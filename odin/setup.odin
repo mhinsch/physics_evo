@@ -81,6 +81,7 @@ create_rnd_animal :: proc(idx: int, size: int) -> Animal
 
 create_ini_pop :: proc(
 	n: int,
+	max_n: int,
 	n_eels: int,
 	maxx: int,
 	maxy: int,
@@ -93,6 +94,9 @@ create_ini_pop :: proc(
 	[dynamic]ShapeDesc,
 )
 {
+	assert(max_n >= n, "maximum number")
+	assert(n_eels <= n, "eels")
+
 	sum := 0
 	sizes := make([]int, n)
 	defer delete(sizes)
@@ -112,12 +116,13 @@ create_ini_pop :: proc(
 	}
 
 	shape_count := sum
+	max_n_shapes := sum + (max_n - n) * int(max_size)
 
-	shapes := make([dynamic]Shape2D, sum)
-	geoms := make([dynamic]Geometry, sum)
-	segments := make([dynamic]Segment, sum)
-	animals := make([dynamic]Animal, n)
-	descs := make([dynamic]ShapeDesc, sum)
+	shapes := make([dynamic]Shape2D, sum, max_n_shapes)
+	geoms := make([dynamic]Geometry, sum, max_n_shapes)
+	segments := make([dynamic]Segment, sum, max_n_shapes)
+	animals := make([dynamic]Animal, n, max_n)
+	descs := make([dynamic]ShapeDesc, sum, max_n_shapes)
 
 	idx := 0
 	for i in 0 ..< n

@@ -16,7 +16,8 @@ Config :: struct
 	target_fps:      int `usage:"Target frame rate."`,
 	zoom_min:        f32 `usage:"Minimum camera zoom."`,
 	zoom_max:        f32 `usage:"Maximum camera zoom."`,
-	population:      int `usage:"Initial number of animals."`,
+	ini_population:  int `usage:"Initial number of animals."`,
+	max_population:  int `usage:"Maximum number of animals."`,
 	eels:            int `usage:"Initial number of eels."`,
 	max_shapes:      int `usage:"Maximum shapes per random animal."`,
 	speedup:         int `usage:"Physics substeps per rendered frame."`,
@@ -45,7 +46,8 @@ default_config :: proc() -> Config
 		target_fps = 60,
 		zoom_min = 0.5,
 		zoom_max = 15.0,
-		population = 30000,
+		max_population = 30000,
+		ini_population = 30000,
 		eels = 5000,
 		max_shapes = 7,
 		speedup = 5,
@@ -191,6 +193,8 @@ load_config :: proc(args: []string) -> Config
 
 	file_args := make([dynamic]string)
 	defer
+
+	
 	{
 		for arg in file_args
 		{
