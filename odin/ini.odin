@@ -145,6 +145,10 @@ shape_from_desc :: proc(
 	}
 
 	geom^ = desc.geom
+	if geom.color[3] == 0
+	{
+		geom.color = rnd_color()
+	}
 	shape.parent_idx = desc.parent_idx
 	shape.target_angle = desc.target_angle
 	shape.motor_force = desc.motor_force

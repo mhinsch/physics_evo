@@ -16,20 +16,14 @@ UIParams :: struct
 }
 
 
-rnd_colors :: proc(n: int) -> [dynamic]rl.Color
+rnd_color :: proc() -> rl.Color
 {
-	colors := make([dynamic]rl.Color, n)
-	for c := 0; c < n; c += 1
-	{
-		colors[c] = rl.Color {
-			u8(100 + rnd_range(0, 150)),
-			u8(100 + rnd_range(0, 150)),
-			u8(100 + rnd_range(0, 150)),
-			255,
-		}
+	return rl.Color {
+		u8(100 + rnd_range(0, 150)),
+		u8(100 + rnd_range(0, 150)),
+		u8(100 + rnd_range(0, 150)),
+		255,
 	}
-
-	return colors
 }
 
 
@@ -39,6 +33,7 @@ handle_input :: proc(
 	fx: f32,
 	fy: f32,
 	nf: ^int,
+	nut: ^f32,
 	fast_fps: ^bool,
 	do_render: ^bool,
 )
@@ -48,6 +43,12 @@ handle_input :: proc(
 		delta := rl.GetMouseDelta()
 		camera_pan(camera, uipars, delta.x, delta.y)
 	}
+	if rl.IsMouseButtonDown(.MIDDLE)
+	{
+		mouse := rl.GetMousePosition()
+		camera_zoom_at(camera, uipars, mouse.x, mouse.y, 10)
+	}
+
 	if rl.IsMouseButtonDown(.RIGHT)
 	{
 		camera_zoom_to(camera, uipars, fx, fy)
@@ -117,18 +118,21 @@ handle_input :: proc(
 			fast_fps^ = true
 		}
 	}
-	if rl.IsKeyPressed(.M)
+	if rl.IsKeyPressed(.M) && !rl.IsKeyDown(.LEFT_SHIFT)
 	{
 		nf^ += 1
 	}
-	if rl.IsKeyPressed(.N)
+	if rl.IsKeyPressed(.N) && !rl.IsKeyDown(.LEFT_SHIFT)
 	{
 		nf^ -= 1
 	}
-	if rl.IsKeyPressed(.B)
+	if rl.IsKeyPressed(.M) && rl.IsKeyDown(.LEFT_SHIFT)
 	{
-		do_render^ = !(do_render^)
-		fmt.printf("render %s\n", (do_render^ ? "on" : "off"))
+		nut^ += 1
+	}
+	if rl.IsKeyPressed(.N) && rl.IsKeyDown(.LEFT_SHIFT)
+	{
+		nut^ -= 1
 	}
 }
 

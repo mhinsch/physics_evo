@@ -39,7 +39,6 @@ span_of :: proc(shape: Geometry) -> f32
 
 draw_bodies_fast :: proc(
 	shapes: []Geometry,
-	colors: []rl.Color,
 	circle_tex: rl.Texture2D,
 	cam: rl.Camera2D,
 )
@@ -58,9 +57,9 @@ draw_bodies_fast :: proc(
 	rlgl.DisableBackfaceCulling()
 	rlgl.Begin(rlgl.TRIANGLES)
 
-	for b, i in shapes
+	for b in shapes
 	{
-		col := colors[i]
+		col := b.color
 		pad := span_of(b)
 		if b.x + pad < min_x || b.x - pad > max_x || b.y + pad < min_y || b.y - pad > max_y
 		{
@@ -104,9 +103,9 @@ draw_bodies_fast :: proc(
 
 	/* Pass 2: Draw circles as textured quads (batches under circle_tex) */
 	src := rl.Rectangle{0.0, 0.0, f32(circle_tex.width), -f32(circle_tex.height)}
-	for b, i in shapes
+	for b in shapes
 	{
-		col := colors[i]
+		col := b.color
 		if b.type != SHAPE_CIRCLE
 		{
 			continue

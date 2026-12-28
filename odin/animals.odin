@@ -223,7 +223,7 @@ reproduce :: proc(
 			if i == inserted
 			{
 				parent := int(i - 1)
-				descs[i] = create_rnd_shape(parent, 0, 0)
+				descs[i] = create_rnd_shape(parent, 0, 0, 0)
 				segments[i].type = SegmentType(rnd_range(0, i32(SEG_NONE)))
 			}
 			else

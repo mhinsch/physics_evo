@@ -98,8 +98,6 @@ main :: proc()
 		uipars.world_h,
 		i32(config.max_shapes),
 	)
-	colors := rnd_colors(len(geoms))
-
 	res_rows := uipars.window_h / 10
 	res_cols := uipars.window_w / 10
 	food := create_ini_food(i32(uipars.world_w), i32(uipars.world_h), 10, 50000, 1)
@@ -140,7 +138,16 @@ main :: proc()
 
 	for !rl.WindowShouldClose()
 	{
-		handle_input(&camera, uipars, fastest_x, fastest_y, &n_food, &fast_fps, &do_render)
+		handle_input(
+			&camera,
+			uipars,
+			fastest_x,
+			fastest_y,
+			&n_food,
+			&nutrition,
+			&fast_fps,
+			&do_render,
+		)
 
 		now_sim = bench_now()
 		for i in 0 ..< n_food
@@ -190,7 +197,7 @@ main :: proc()
 			sim_count = 0
 			fastest, max_v, mean_v, mean_en = measure(animals[:], geoms[:])
 			fmt.printf("fastest: %g, mean: %g\n", max_v, mean_v)
-			fmt.printf("%d food, energy: %g\n", n_food, mean_en)
+			fmt.printf("%dx%g food, energy: %g\n", n_food, nutrition, mean_en)
 			fmt.printf("%d\tpop: %d -%d, +%d\n", t / 100, len(animals), n_died, n_repr)
 			n_repr = 0
 			n_died = 0
@@ -204,7 +211,7 @@ main :: proc()
 		rl.ClearBackground(rl.Color{20, 20, 20, 255})
 
 		now_render = bench_now()
-		draw_bodies_fast(geoms[:], colors[:], circle, camera)
+		draw_bodies_fast(geoms[:], circle, camera)
 		render_dt = bench_now() - now_render
 		render_t += render_dt
 		if render_count >= MEASURE_C

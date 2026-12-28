@@ -23,6 +23,7 @@ make_eel :: proc(start_x, start_y: f32, idx: int) -> ([EEL_SHAPE_COUNT]ShapeDesc
 		s.geom.x = start_x - f32(i) * length
 		s.geom.y = start_y
 		s.geom.angle = rnd_f32() * 2 * math.PI
+		s.geom.color = rnd_color()
 
 		s.parent_idx = i == 0 ? -1 : i - 1
 		if i > 0

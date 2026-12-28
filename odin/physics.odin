@@ -1,6 +1,7 @@
 package main
 
 import "core:math"
+import rl "vendor:raylib"
 
 M_PI :: f32(math.PI)
 
@@ -40,6 +41,7 @@ Geometry :: struct
 	sin_angle: f32,
 	x, y:      f32, /* Center of mass in world space */
 	geom:      Shape_Geometry_Data,
+	color:     rl.Color,
 }
 
 Shape2D :: struct

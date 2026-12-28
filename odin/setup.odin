@@ -2,7 +2,7 @@ package main
 
 import "core:math"
 
-create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
+create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int, scale: f32 = 1.0) -> ShapeDesc
 {
 	pick := rnd_f32()
 
@@ -10,6 +10,7 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 
 	shape.parent_idx = parent_idx
 	shape.material_density = rnd_f32() * 0.4 + 0.8
+	shape.geom.color = rnd_color()
 	if parent_idx < 0
 	{
 		shape.geom.x = f32(rnd_f32() * f32(maxx))
@@ -36,7 +37,7 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 	if pick < 0.3333
 	{
 		shape.geom.type = SHAPE_RECT
-		area := rnd_f32() * 20 + 1
+		area := scale * rnd_f32() * 20 + 1
 		one_side := math.sqrt(area) * math.exp_f32(-rnd_f32() * math.ln_f32(0.2))
 		pick := rnd_f32() > 0.5
 		shape.geom.geom.rect.w = pick ? one_side : area / one_side
@@ -45,12 +46,12 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int) -> ShapeDesc
 	else if pick < 0.6666
 	{
 		shape.geom.type = SHAPE_CIRCLE
-		shape.geom.geom.circle.r = rnd_f32() * 2 + 0.6
+		shape.geom.geom.circle.r = scale * rnd_f32() * 2 + 0.6
 	}
 	else
 	{
 		shape.geom.type = SHAPE_TRIANGLE
-		area := rnd_f32() * 20 + 1
+		area := scale * rnd_f32() * 20 + 1
 		one_side := math.sqrt(area) * math.exp_f32(-rnd_f32() * math.ln_f32(0.2))
 		pick := rnd_f32() > 0.5
 		shape.geom.geom.tri.base = pick ? one_side : area / one_side
