@@ -289,12 +289,7 @@ mutate_shapes :: proc(descs: []ShapeDesc)
 			continue
 		}
 
-		mutate_property(
-			&d.material_density,
-			0.1,
-			MATERIAL_DENSITY_MIN,
-			MATERIAL_DENSITY_MAX,
-		)
+		mutate_property(&d.material_density, 0.1, MATERIAL_DENSITY_MIN, MATERIAL_DENSITY_MAX)
 		mutate_property(&d.parent_anchor_x, 0.1, -0.5, 1.5)
 		mutate_property(&d.parent_anchor_y, 0.1, -0.5, 1.5)
 		mutate_property(&d.child_hinge_x, 0.1, -0.5, 1.5)
@@ -377,4 +372,17 @@ mutate :: proc(animal: ^Animal)
 	if rnd_f32() < 0.1 do animal.period_t += f32_n(0, 0.3)
 	if rnd_f32() < 0.1 do mutate_property(&animal.min_energy, 2, 5, 100)
 	if rnd_f32() < 0.1 do mutate_property(&animal.energy_share, 0.05, 0.01, 0.99)
+	if rnd_f32() < 0.1
+	{
+		pick := rnd_f32() * 3
+		switch (pick)
+		{
+		case 0 ..< 1:
+			mutate_property(&animal.color.r, 3, 100, 255)
+		case 1 ..< 2:
+			mutate_property(&animal.color.g, 3, 100, 255)
+		case:
+			mutate_property(&animal.color.r, 3, 100, 255)
+		}
+	}
 }
