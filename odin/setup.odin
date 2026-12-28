@@ -101,8 +101,6 @@ create_ini_pop :: proc(
 	sizes := make([]int, n)
 	defer delete(sizes)
 
-	n_eels := 5000
-
 	for i in 0 ..< n_eels
 	{
 		sizes[i] = EEL_SHAPE_COUNT
