@@ -86,6 +86,7 @@ create_ini_pop :: proc(
 ) -> (
 	[dynamic]Shape2D,
 	[dynamic]Geometry,
+	[dynamic]Segment,
 	[dynamic]Animal,
 	[dynamic]ShapeDesc,
 )
@@ -112,6 +113,7 @@ create_ini_pop :: proc(
 
 	shapes := make([dynamic]Shape2D, sum)
 	geoms := make([dynamic]Geometry, sum)
+	segments := make([dynamic]Segment, sum)
 	animals := make([dynamic]Animal, n)
 	descs := make([dynamic]ShapeDesc, sum)
 
@@ -139,10 +141,45 @@ create_ini_pop :: proc(
 			geoms[idx:][:sizes[i]],
 			idx,
 		)
+		assign_segment_types(geoms[idx:][:sizes[i]], segments[idx:][:sizes[i]])
 		animals[i].oldx = geoms[idx].x
 		animals[i].oldy = geoms[idx].y
 		idx += sizes[i]
 	}
 
-	return shapes, geoms, animals, descs
+	return shapes, geoms, segments, animals, descs
+}
+
+assign_segment_types :: proc(geoms: []Geometry, segments: []Segment)
+{
+	for &seg in segments
+	{
+		seg.type = SegmentType(rnd_range(0, i32(SEG_NONE)))
+	}
+
+	segments[0].type = SEG_MOUTH
+	segments[1].type = SEG_STORAGE
+	if len(segments) > 2
+	{
+		segments[2].type = SEG_STORAGE
+	}
+}
+
+
+create_ini_food :: proc(nx: i32, ny: i32, scale: i32, npre: i32 = 0, maxf: i32 = 1) -> FoodSpace
+{
+	fs := FoodSpace{}
+	fs.nx = nx / scale
+	fs.ny = ny / scale
+	fs.scale = scale
+	fs.maxf = maxf
+	fs.food = make([dynamic]i32, fs.nx * fs.ny)
+
+
+	for i in 0 ..< npre
+	{
+		add_rnd(fs)
+	}
+
+	return fs
 }

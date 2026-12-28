@@ -15,23 +15,6 @@ FoodSpace :: struct
 	maxf:   i32,
 }
 
-create_food :: proc(nx: i32, ny: i32, scale: i32, npre: i32 = 0, maxf: i32 = 1) -> FoodSpace
-{
-	fs := FoodSpace{}
-	fs.nx = nx / scale
-	fs.ny = ny / scale
-	fs.scale = scale
-	fs.maxf = maxf
-	fs.food = make([dynamic]i32, fs.nx * fs.ny)
-
-
-	for i in 0 ..< npre
-	{
-		add_rnd(fs)
-	}
-
-	return fs
-}
 
 add_rnd :: proc(fs: FoodSpace)
 {

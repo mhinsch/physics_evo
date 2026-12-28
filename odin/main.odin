@@ -112,12 +112,16 @@ main :: proc()
 	t := 0
 
 	pop_count := 30000
-	shapes, geoms, animals, descs := create_ini_pop(pop_count, uipars.world_w, uipars.world_h)
+	shapes, geoms, segments, animals, descs := create_ini_pop(
+		pop_count,
+		uipars.world_w,
+		uipars.world_h,
+	)
 	colors := rnd_colors(len(geoms))
 
 	res_rows := uipars.window_h / 10
 	res_cols := uipars.window_w / 10
-	food := create_food(i32(uipars.world_w), i32(uipars.world_h), 10, 10000, 1)
+	food := create_ini_food(i32(uipars.world_w), i32(uipars.world_h), 10, 50000, 1)
 	resources := make([dynamic]Resource, 10000)
 	n_food := 20
 
@@ -165,12 +169,12 @@ main :: proc()
 
 		if t % SIM_ANIMAL_FREQ == 0
 		{
-			sim_step_animals(animals[:], shapes[:], geoms[:], t, food, 15.0)
+			sim_step_animals(animals[:], shapes[:], geoms[:], segments[:], t, food, 25.0)
 		}
 
 		if t % SIM_POP_FREQ == 0
 		{
-			n_m, n_p := pop_sim_step(&animals, &shapes, &geoms, &descs)
+			n_m, n_p := pop_sim_step(&animals, &shapes, &geoms, &segments, &descs)
 			n_died += n_m
 			n_repr += n_p
 		}

@@ -4,6 +4,7 @@ remove_dead_animals :: proc(
 	animals: []Animal,
 	shapes: []Shape2D,
 	geom: []Geometry,
+	segments: []Segment,
 	descs: []ShapeDesc,
 ) -> (
 	int,
@@ -26,6 +27,7 @@ remove_dead_animals :: proc(
 			s_idx := animals[a].body
 			a_size := animals[a].size
 			copy(geom[s_idx - s_gap:][:a_size], geom[s_idx:][:a_size])
+			copy(segments[s_idx - s_gap:][:a_size], segments[s_idx:][:a_size])
 			copy(shapes[s_idx - s_gap:][:a_size], shapes[s_idx:][:a_size])
 			copy(descs[s_idx - s_gap:][:a_size], descs[s_idx:][:a_size])
 			for i in s_idx - s_gap + 1 ..< s_idx - s_gap + a_size
@@ -51,6 +53,7 @@ pop_sim_step :: proc(
 	animals: ^[dynamic]Animal,
 	shapes: ^[dynamic]Shape2D,
 	geoms: ^[dynamic]Geometry,
+	segments: ^[dynamic]Segment,
 	descs: ^[dynamic]ShapeDesc,
 ) -> (
 	int,
@@ -58,10 +61,11 @@ pop_sim_step :: proc(
 )
 {
 	n_died := len(animals)
-	n_a, n_s := remove_dead_animals(animals[:], shapes[:], geoms[:], descs[:])
+	n_a, n_s := remove_dead_animals(animals[:], shapes[:], geoms[:], segments[:], descs[:])
 	resize(animals, n_a)
 	resize(shapes, n_s)
 	resize(geoms, n_s)
+	resize(segments, n_s)
 	resize(descs, n_s)
 	n_died -= len(animals)
 
@@ -92,16 +96,19 @@ pop_sim_step :: proc(
 
 		resize(shapes, len(shapes) + r.n_shapes)
 		resize(geoms, len(geoms) + r.n_shapes)
+		resize(segments, len(segments) + r.n_shapes)
 		resize(descs, len(descs) + r.n_shapes)
 
 		reproduce(
 			a,
 			get_animal(shapes[:], a^),
 			get_animal(geoms[:], a^),
+			get_animal(segments[:], a^),
 			get_animal(descs[:], a^),
 			new_a,
 			get_animal(shapes[:], new_a^),
 			get_animal(geoms[:], new_a^),
+			get_animal(segments[:], new_a^),
 			get_animal(descs[:], new_a^),
 			new_a.body,
 		)

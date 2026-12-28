@@ -19,6 +19,24 @@ Animal :: struct
 	period_b:     f32,
 }
 
+SegmentType :: enum
+{
+	MOUTH = 0,
+	STORAGE,
+	MOVE,
+	NONE,
+}
+
+SEG_MOUTH :: SegmentType.MOUTH
+SEG_STORAGE :: SegmentType.STORAGE
+SEG_MOVE :: SegmentType.MOVE
+SEG_NONE :: SegmentType.NONE
+
+Segment :: struct
+{
+	type: SegmentType,
+}
+
 
 get_animal :: proc(pop: []$T, animal: Animal) -> []T
 {
@@ -26,9 +44,55 @@ get_animal :: proc(pop: []$T, animal: Animal) -> []T
 }
 
 
-shape_storage :: proc(s: Shape2D, t: ShapeType) -> f32
+shape_storage :: proc(s: Shape2D, ta: ShapeType, te: SegmentType) -> f32
 {
-	return s.mass * (t == SHAPE_CIRCLE ? 3.0 : 1.0)
+	f := f32(0.5)
+	if ta == SHAPE_CIRCLE && te == SEG_STORAGE
+	{
+		f = 3.0
+	}
+	else if ta != SHAPE_CIRCLE && te == SEG_STORAGE
+	{
+		f = 1.5
+	}
+	else if te == SEG_MOUTH
+	{
+		f = 0.0
+	}
+	return s.mass * f
+}
+
+
+shape_food :: proc(s: Shape2D, ta: ShapeType, te: SegmentType) -> f32
+{
+	f := f32(0.0)
+
+	if ta == SHAPE_TRIANGLE && te == SEG_MOUTH
+	{
+		f = 5.0
+	}
+	else if ta != SHAPE_TRIANGLE && te == SEG_MOUTH
+	{
+		f = 1.0
+	}
+
+	return s.mass * f
+}
+
+shape_movement :: proc(s: Shape2D, ta: ShapeType, te: SegmentType) -> f32
+{
+	f := f32(2)
+
+
+	if ta == SHAPE_RECT && te == SEG_MOVE
+	{
+		f = 0.5
+	}
+	else if te == SEG_MOVE
+	{
+		f = 1.0
+	}
+	return f
 }
 
 
@@ -36,6 +100,7 @@ sim_step_animals :: proc(
 	animals: []Animal,
 	shapes: []Shape2D,
 	geoms: []Geometry,
+	segments: []Segment,
 	t: int,
 	food: FoodSpace,
 	nutrition: f32,
@@ -43,29 +108,33 @@ sim_step_animals :: proc(
 {
 	for &a, i in animals
 	{
-		//action_t := a.amplitude_t * math.sin_f32(f32(t) / a.period_t)
 		g := a.body
 
-		energy := f32(0.0)
+		energy := f32(0)
+		mass := f32(0)
+		storage := f32(0)
 
-		mass := shapes[g].mass
-		storage := shape_storage(shapes[g], geoms[g].type)
-
-		for s := 1; s < a.size; s += 1
+		for s := 0; s < a.size; s += 1
 		{
 			shapes[g + s].action =
 				a.amplitude_b * math.sin_f32(f32(t) / a.period_t - f32(s) / a.period_b)
 
-			energy += shapes[g + s].energy_used
+			energy +=
+				shapes[g + s].energy_used *
+				shape_movement(shapes[g + s], geoms[g + s].type, segments[g + s].type)
 			shapes[g + s].energy_used = 0
 
 			mass += shapes[g + s].mass
-			storage += shape_storage(shapes[g + s], geoms[g + s].type)
+			storage += shape_storage(shapes[g + s], geoms[g + s].type, segments[g + s].type)
+			bite_size := shape_food(shapes[g + s], geoms[g + s].type, segments[g + s].type)
+			if bite_size > 0
+			{
+				f := eat_s(food, i32(math.floor(geoms[g + s].x)), i32(math.floor(geoms[g + s].y)))
+				a.energy += min(bite_size, f32(f) * nutrition)
+			}
 		}
 
 		a.energy -= 0.004 * f32(math.sqrt(mass)) + 0.005 * energy
-		f := eat_s(food, i32(math.floor(geoms[g].x)), i32(math.floor(geoms[g].y)))
-		a.energy += f32(f) * nutrition
 		a.energy = min(a.energy, 2 * storage)
 		a.age += 1
 	}
@@ -90,15 +159,17 @@ reproduce :: proc(
 	parent: ^Animal,
 	p_shapes: []Shape2D,
 	p_geoms: []Geometry,
+	p_segments: []Segment,
 	p_descs: []ShapeDesc,
 	animal: ^Animal,
 	shapes: []Shape2D,
 	geoms: []Geometry,
+	segments: []Segment,
 	descs: []ShapeDesc,
 	idx: int,
 )
 {
-	animal.energy -= 0.5
+	parent.energy -= 0.5
 	animal.energy = parent.energy * parent.energy_share
 	parent.energy -= parent.energy * parent.energy_share
 
@@ -121,6 +192,7 @@ reproduce :: proc(
 			}
 
 			descs[j] = p_descs[i]
+			segments[j] = p_segments[i]
 			// root was removed, next one becomes the new root
 			if j == removed && j == 0
 			{
@@ -150,10 +222,12 @@ reproduce :: proc(
 			{
 				parent := int(i - 1)
 				descs[i] = create_rnd_shape(parent, 0, 0)
+				segments[i].type = SegmentType(rnd_range(0, i32(SEG_NONE)))
 			}
 			else
 			{
 				descs[i] = p_descs[j]
+				segments[i] = p_segments[j]
 				// parents have moved one up
 				if descs[i].parent_idx >= int(inserted)
 				{
@@ -173,6 +247,7 @@ reproduce :: proc(
 	else
 	{
 		copy(descs, p_descs)
+		copy(segments, p_segments)
 	}
 
 	mutate_shapes(descs)
@@ -182,6 +257,7 @@ reproduce :: proc(
 	descs[0].geom.angle = rnd_f32() * math.PI
 
 	shapes_from_desc(descs, shapes, geoms, idx)
+	mutate_segments(segments)
 	animal.oldx = geoms[0].x
 	animal.oldy = geoms[0].y
 	animal.age = 1
@@ -252,6 +328,17 @@ mutate_shapes :: proc(descs: []ShapeDesc)
 					21.0 / d.geom.geom.tri.base,
 				)
 			}
+		}
+	}
+}
+
+mutate_segments :: proc(segments: []Segment)
+{
+	for &s in segments
+	{
+		if rnd_f32() < 0.05
+		{
+			s.type = SegmentType(rnd_range(0, i32(SEG_NONE)))
 		}
 	}
 }
