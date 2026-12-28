@@ -51,11 +51,12 @@ compute_shape_props :: proc(
 		com_x = 0.0
 		com_y = 0.0
 	case .SHAPE_CIRCLE:
-		r := desc.geom.geom.circle.r
-		area = f32(math.PI) * r * r
+		rx := desc.geom.geom.circle.rx
+		ry := desc.geom.geom.circle.ry
+		area = f32(math.PI) * rx * ry
 		m := desc.material_density * area
-		inertia = 0.5 * m * r * r
-		span = 2.0 * r
+		inertia = m * (rx * rx + ry * ry) / 4.0
+		span = 2.0 * max(rx, ry)
 		com_x = 0.0
 		com_y = 0.0
 	case .SHAPE_TRIANGLE:
@@ -136,11 +137,11 @@ shape_from_desc :: proc(
 		shape.drag_perp_y = w
 		shape.span_sq = w * w + h * h
 	case .SHAPE_CIRCLE:
-		r := desc.geom.geom.circle.r
-		d := 2.0 * r
-		shape.drag_perp_x = d
-		shape.drag_perp_y = d
-		shape.span_sq = 4.0 * r * r
+		rx := desc.geom.geom.circle.rx
+		ry := desc.geom.geom.circle.ry
+		shape.drag_perp_x = 2.0 * ry
+		shape.drag_perp_y = 2.0 * rx
+		shape.span_sq = 2.0 * (rx * rx + ry * ry)
 	case .SHAPE_TRIANGLE:
 		b := desc.geom.geom.tri.base
 		h := desc.geom.geom.tri.height

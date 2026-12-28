@@ -99,7 +99,7 @@ span_of :: proc(shape: Geometry) -> f32
 {
 	if shape.type == SHAPE_CIRCLE
 	{
-		return 2 * shape.geom.circle.r
+		return 2 * max(shape.geom.circle.rx, shape.geom.circle.ry)
 	}
 	if shape.type == SHAPE_TRIANGLE
 	{
@@ -188,16 +188,14 @@ draw_bodies_fast :: proc(
 			tex_vertex(v1, u0 + du, 0.0)
 			tex_vertex(v2, u0, dv)
 		}
-		else // SHAPE_CIRCLE
-
-
-		
+		else // SHAPE_CIRCLE / ellipse
 		{
-			r := b.geom.circle.r
-			p0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -r, -r)
-			p1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, r, -r)
-			p2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, r, r)
-			p3 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -r, r)
+			rx := b.geom.circle.rx
+			ry := b.geom.circle.ry
+			p0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -rx, -ry)
+			p1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, rx, -ry)
+			p2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, rx, ry)
+			p3 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -rx, ry)
 
 			/* Row 1 contains the circle alpha mask. */
 			v0 := dv

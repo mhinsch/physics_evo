@@ -325,7 +325,14 @@ mutate_shapes :: proc(descs: []ShapeDesc)
 				)
 			}
 		case SHAPE_CIRCLE:
-			mutate_property(&d.geom.geom.circle.r, 0.05, 0.6, 3.0)
+			if rnd_f32() < 0.5
+			{
+				mutate_property(&d.geom.geom.circle.rx, 0.05, 0.5, 3.0)
+			}
+			else
+			{
+				mutate_property(&d.geom.geom.circle.ry, 0.05, 0.5, 3.0)
+			}
 		case SHAPE_TRIANGLE:
 			if rnd_f32() < 0.5
 			{

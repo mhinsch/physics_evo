@@ -25,7 +25,7 @@ Shape_Geometry_Data :: struct #raw_union
 	},
 	circle: struct
 	{
-		r: f32,
+		rx, ry: f32,
 	},
 	tri:    struct
 	{
