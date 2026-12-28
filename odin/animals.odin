@@ -1,6 +1,7 @@
 package main
 
 import "core:math"
+import rl "vendor:raylib"
 
 
 Animal :: struct
@@ -17,6 +18,7 @@ Animal :: struct
 	amplitude_t:  f32,
 	period_t:     f32,
 	period_b:     f32,
+	color:        rl.Color,
 }
 
 SegmentType :: enum
@@ -35,6 +37,17 @@ SEG_NONE :: SegmentType.NONE
 Segment :: struct
 {
 	type: SegmentType,
+}
+
+apply_animal_color :: proc(geoms: []Geometry, animal_color: rl.Color)
+{
+	for i in 0 ..< len(geoms)
+	{
+		/* Preserve alpha, which encodes material density. */
+		geoms[i].color[0] = animal_color[0]
+		geoms[i].color[1] = animal_color[1]
+		geoms[i].color[2] = animal_color[2]
+	}
 }
 
 
@@ -260,6 +273,7 @@ reproduce :: proc(
 
 	shapes_from_desc(descs, shapes, geoms, idx)
 	mutate_segments(segments)
+	apply_animal_color(geoms, animal.color)
 	animal.oldx = geoms[0].x
 	animal.oldy = geoms[0].y
 	animal.age = 1
@@ -275,7 +289,12 @@ mutate_shapes :: proc(descs: []ShapeDesc)
 			continue
 		}
 
-		mutate_property(&d.material_density, 0.1, 0.4, 1.4)
+		mutate_property(
+			&d.material_density,
+			0.1,
+			MATERIAL_DENSITY_MIN,
+			MATERIAL_DENSITY_MAX,
+		)
 		mutate_property(&d.parent_anchor_x, 0.1, -0.5, 1.5)
 		mutate_property(&d.parent_anchor_y, 0.1, -0.5, 1.5)
 		mutate_property(&d.child_hinge_x, 0.1, -0.5, 1.5)

@@ -2,6 +2,11 @@ package main
 
 import "core:math"
 
+MATERIAL_DENSITY_MIN :: 0.4
+MATERIAL_DENSITY_MAX :: 1.4
+SHAPE_OPACITY_MIN :: 0.20
+SHAPE_OPACITY_MAX :: 1.0
+
 ShapeDesc :: struct
 {
 	parent_idx:                       int, /* -1 for root */
@@ -145,10 +150,16 @@ shape_from_desc :: proc(
 	}
 
 	geom^ = desc.geom
-	if geom.color[3] == 0
-	{
-		geom.color = rnd_color()
-	}
+	density_t := clamp(
+		(desc.material_density - MATERIAL_DENSITY_MIN) /
+		(MATERIAL_DENSITY_MAX - MATERIAL_DENSITY_MIN),
+		0.0,
+		1.0,
+	)
+	opacity :=
+		SHAPE_OPACITY_MIN + (SHAPE_OPACITY_MAX - SHAPE_OPACITY_MIN) * density_t
+	geom.color[3] = u8(opacity * 255.0 + 0.5)
+
 	shape.parent_idx = desc.parent_idx
 	shape.target_angle = desc.target_angle
 	shape.motor_force = desc.motor_force

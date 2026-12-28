@@ -117,7 +117,7 @@ main :: proc()
 		max_y        = f32(uipars.world_h),
 	}
 
-	circle := make_circle_texture(256)
+	atlas := make_segment_atlas(64)
 
 	physics_pool: PhysicsPool
 	physics_pool_init(&physics_pool)
@@ -211,7 +211,7 @@ main :: proc()
 		rl.ClearBackground(rl.Color{20, 20, 20, 255})
 
 		now_render = bench_now()
-		draw_bodies_fast(geoms[:], circle, camera)
+		draw_bodies_fast(geoms[:], segments[:], atlas, camera)
 		render_dt = bench_now() - now_render
 		render_t += render_dt
 		if render_count >= MEASURE_C

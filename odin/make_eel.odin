@@ -23,7 +23,6 @@ make_eel :: proc(start_x, start_y: f32, idx: int) -> ([EEL_SHAPE_COUNT]ShapeDesc
 		s.geom.x = start_x - f32(i) * length
 		s.geom.y = start_y
 		s.geom.angle = rnd_f32() * 2 * math.PI
-		s.geom.color = rnd_color()
 
 		s.parent_idx = i == 0 ? -1 : i - 1
 		if i > 0
@@ -55,6 +54,7 @@ make_eel :: proc(start_x, start_y: f32, idx: int) -> ([EEL_SHAPE_COUNT]ShapeDesc
 		period_b     = 1.0 + rnd_f32(),
 		min_energy   = 5.0,
 		energy_share = 0.5,
+		color        = rnd_color(),
 	}
 
 	return descs, animal

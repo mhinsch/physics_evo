@@ -10,7 +10,6 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int, scale: f32 = 1.0
 
 	shape.parent_idx = parent_idx
 	shape.material_density = rnd_f32() * 0.4 + 0.8
-	shape.geom.color = rnd_color()
 	if parent_idx < 0
 	{
 		shape.geom.x = f32(rnd_f32() * f32(maxx))
@@ -76,6 +75,7 @@ create_rnd_animal :: proc(idx: int, size: int) -> Animal
 		period_b = f32(rnd_f64() * 10),
 		min_energy = 5.0,
 		energy_share = 0.5,
+		color = rnd_color(),
 	}
 }
 
@@ -144,6 +144,7 @@ create_ini_pop :: proc(
 			idx,
 		)
 		assign_segment_types(geoms[idx:][:sizes[i]], segments[idx:][:sizes[i]])
+		apply_animal_color(geoms[idx:][:sizes[i]], animals[i].color)
 		animals[i].oldx = geoms[idx].x
 		animals[i].oldy = geoms[idx].y
 		idx += sizes[i]

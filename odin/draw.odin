@@ -5,17 +5,92 @@ import "core:math"
 import rl "vendor:raylib"
 import rlgl "vendor:raylib/rlgl"
 
-/* Create once at init */
-make_circle_texture :: proc(size: int) -> rl.Texture2D
+SEGMENT_ATLAS_COLS :: 4
+SEGMENT_ATLAS_ROWS :: 2
+
+fract :: proc(x: f32) -> f32
 {
-	rt := rl.LoadRenderTexture(c.int(size), c.int(size))
-	rl.BeginTextureMode(rt)
-	rl.ClearBackground(rl.BLANK)
-	rl.DrawCircleV(rl.Vector2{f32(size) * 0.5, f32(size) * 0.5}, f32(size) * 0.45, rl.WHITE)
-	rl.EndTextureMode()
-	tex := rt.texture
-	/* Note: RenderTexture Y is flipped in OpenGL; handle via negative source
-	 * height or shader */
+	return x - math.floor_f32(x)
+}
+
+segment_pattern_value :: proc(seg_type: SegmentType, u, v: f32) -> f32
+{
+	switch seg_type
+	{
+	case SEG_MOUTH:
+		/* Horizontal teeth-like bands. */
+		return fract(v * 4.0) < 0.35 ? 0.35 : 1.0
+	case SEG_STORAGE:
+		/* Dotted grid. */
+		du := fract(u * 4.0) - 0.5
+		dv := fract(v * 4.0) - 0.5
+		return du * du + dv * dv < 0.10 ? 1.0 : 0.40
+	case SEG_MOVE:
+		/* Diagonal stripes. */
+		return fract((u + v) * 4.0) < 0.35 ? 0.35 : 1.0
+	case SEG_NONE:
+		return 1.0
+	}
+	return 1.0
+}
+
+/* Generates a small atlas of segment-type patterns.
+ * Row 0: patterns for polygon shapes (geometry provides the silhouette).
+ * Row 1: pattern combined with a circular alpha mask for circle shapes.
+ */
+make_segment_atlas :: proc(cell_size: int) -> rl.Texture2D
+{
+	cell := max(cell_size, 8)
+	width := cell * SEGMENT_ATLAS_COLS
+	height := cell * SEGMENT_ATLAS_ROWS
+	img := rl.GenImageColor(
+		c.int(width),
+		c.int(height),
+		rl.Color{255, 255, 255, 0},
+	)
+
+	for row in 0 ..< SEGMENT_ATLAS_ROWS
+	{
+		for col in 0 ..< SEGMENT_ATLAS_COLS
+		{
+			seg_type := SegmentType(col)
+			for py in 0 ..< cell
+			{
+				for px in 0 ..< cell
+				{
+					u := (f32(px) + 0.5) / f32(cell)
+					v := (f32(py) + 0.5) / f32(cell)
+
+					alpha := u8(255)
+					if row == 1
+					{
+						dx := u * 2.0 - 1.0
+						dy := v * 2.0 - 1.0
+						if dx * dx + dy * dy > 1.0
+						{
+							alpha = 0
+						}
+					}
+
+					if alpha > 0
+					{
+						brightness := clamp(segment_pattern_value(seg_type, u, v), 0.0, 1.0)
+						gray := u8(brightness * 255.0 + 0.5)
+						rl.ImageDrawPixel(
+							&img,
+							c.int(col * cell + px),
+							c.int(row * cell + py),
+							rl.Color{gray, gray, gray, alpha},
+						)
+					}
+				}
+			}
+		}
+	}
+
+	tex := rl.LoadTextureFromImage(img)
+	rl.UnloadImage(img)
+	rl.SetTextureFilter(tex, .POINT)
 	return tex
 }
 
@@ -37,9 +112,16 @@ span_of :: proc(shape: Geometry) -> f32
 	return max(shape.geom.rect.h, shape.geom.rect.w)
 }
 
+tex_vertex :: proc(p: rl.Vector2, u, v: f32)
+{
+	rlgl.TexCoord2f(u, v)
+	rlgl.Vertex2f(p.x, p.y)
+}
+
 draw_bodies_fast :: proc(
 	shapes: []Geometry,
-	circle_tex: rl.Texture2D,
+	segments: []Segment,
+	atlas: rl.Texture2D,
 	cam: rl.Camera2D,
 )
 {
@@ -51,13 +133,14 @@ draw_bodies_fast :: proc(
 	min_y := cam.target.y - half_h
 	max_y := cam.target.y + half_h
 
-	/* Pass 1: Batch all triangles & rectangle quads in one RL_TRIANGLES stream
-	 */
-	rlgl.SetTexture(rlgl.GetTextureIdDefault())
+	du := 1.0 / f32(SEGMENT_ATLAS_COLS)
+	dv := 1.0 / f32(SEGMENT_ATLAS_ROWS)
+
+	rlgl.SetTexture(atlas.id)
 	rlgl.DisableBackfaceCulling()
 	rlgl.Begin(rlgl.TRIANGLES)
 
-	for b in shapes
+	for b, i in shapes
 	{
 		col := b.color
 		pad := span_of(b)
@@ -65,6 +148,14 @@ draw_bodies_fast :: proc(
 		{
 			continue
 		}
+
+		seg_type := SEG_NONE
+		if i < len(segments)
+		{
+			seg_type = segments[i].type
+		}
+		col_index := clamp(int(seg_type), 0, SEGMENT_ATLAS_COLS - 1)
+		u0 := f32(col_index) * du
 
 		rlgl.Color4ub(col[0], col[1], col[2], col[3])
 
@@ -77,53 +168,51 @@ draw_bodies_fast :: proc(
 			p2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, hw, hh)
 			p3 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -hw, hh)
 
-			rlgl.Vertex2f(p0.x, p0.y)
-			rlgl.Vertex2f(p1.x, p1.y)
-			rlgl.Vertex2f(p2.x, p2.y)
-			rlgl.Vertex2f(p0.x, p0.y)
-			rlgl.Vertex2f(p2.x, p2.y)
-			rlgl.Vertex2f(p3.x, p3.y)
+			v0 := f32(0.0)
+			v1 := dv
+			tex_vertex(p0, u0, v0)
+			tex_vertex(p1, u0 + du, v0)
+			tex_vertex(p2, u0 + du, v1)
+			tex_vertex(p0, u0, v0)
+			tex_vertex(p2, u0 + du, v1)
+			tex_vertex(p3, u0, v1)
 		}
 		else if b.type == SHAPE_TRIANGLE
 		{
 			/* Local vertices relative to centroid (base/3, height/3) */
-			cx := b.geom.tri.base / 3.0
-			cy := b.geom.tri.height / 3.0
+			base := b.geom.tri.base
+			height := b.geom.tri.height
+			cx := base / 3.0
+			cy := height / 3.0
 			v0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -cx, -cy)
-			v1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, b.geom.tri.base - cx, -cy)
-			v2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -cx, b.geom.tri.height - cy)
+			v1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, base - cx, -cy)
+			v2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -cx, height - cy)
 
-			rlgl.Vertex2f(v0.x, v0.y)
-			rlgl.Vertex2f(v1.x, v1.y)
-			rlgl.Vertex2f(v2.x, v2.y)
+			tex_vertex(v0, u0, 0.0)
+			tex_vertex(v1, u0 + du, 0.0)
+			tex_vertex(v2, u0, dv)
+		}
+		else // SHAPE_CIRCLE
+		{
+			r := b.geom.circle.r
+			p0 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -r, -r)
+			p1 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, r, -r)
+			p2 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, r, r)
+			p3 := to_world(b.x, b.y, b.cos_angle, b.sin_angle, -r, r)
+
+			/* Row 1 contains the circle alpha mask. */
+			v0 := dv
+			v1 := dv * 2.0
+			tex_vertex(p0, u0, v0)
+			tex_vertex(p1, u0 + du, v0)
+			tex_vertex(p2, u0 + du, v1)
+			tex_vertex(p0, u0, v0)
+			tex_vertex(p2, u0 + du, v1)
+			tex_vertex(p3, u0, v1)
 		}
 	}
 
 	rlgl.End()
-
-	/* Pass 2: Draw circles as textured quads (batches under circle_tex) */
-	src := rl.Rectangle{0.0, 0.0, f32(circle_tex.width), -f32(circle_tex.height)}
-	for b in shapes
-	{
-		col := b.color
-		if b.type != SHAPE_CIRCLE
-		{
-			continue
-		}
-
-		r := b.geom.circle.r
-		if b.x + r < min_x || b.x - r > max_x || b.y + r < min_y || b.y - r > max_y
-		{
-			continue
-		}
-
-		/* Circle texture was drawn with radius ~0.45 * size; scale dst slightly
-		 * so radius matches */
-		draw_r := r / (2 * 0.45)
-		dst := rl.Rectangle{b.x, b.y, draw_r * 2.0, draw_r * 2.0}
-		origin := rl.Vector2{draw_r, draw_r}
-		rl.DrawTexturePro(circle_tex, src, dst, origin, 0, col)
-	}
 }
 
 
