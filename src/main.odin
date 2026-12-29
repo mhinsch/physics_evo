@@ -86,7 +86,6 @@ main :: proc()
 	sim_t := f64(0)
 	sim_count := 0
 	fast_fps := false
-	do_render := true
 
 	now_render := f64(0)
 	render_dt := f64(0)
@@ -128,8 +127,6 @@ main :: proc()
 	physics_pool_init(&physics_pool)
 	defer physics_pool_destroy(&physics_pool)
 
-	speedup := 5
-
 	fastest := 0
 	fastest_x := f32(0)
 	fastest_y := f32(0)
@@ -145,16 +142,7 @@ main :: proc()
 
 	for !rl.WindowShouldClose()
 	{
-		handle_input(
-			&camera,
-			uipars,
-			fastest_x,
-			fastest_y,
-			&n_food,
-			&nutrition,
-			&fast_fps,
-			&do_render,
-		)
+		handle_input(&camera, uipars, fastest_x, fastest_y, &n_food, &nutrition, &fast_fps)
 
 		now_sim = bench_now()
 		for i in 0 ..< n_food

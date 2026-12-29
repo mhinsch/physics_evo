@@ -35,7 +35,6 @@ handle_input :: proc(
 	nf: ^int,
 	nut: ^f32,
 	fast_fps: ^bool,
-	do_render: ^bool,
 )
 {
 	if rl.IsMouseButtonDown(.LEFT)
