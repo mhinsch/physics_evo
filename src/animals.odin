@@ -305,26 +305,28 @@ mutate_shapes :: proc(descs: []ShapeDesc)
 		mutate_property(&d.elasticity, 3, 1, 60)
 		mutate_property(&d.damping, 0.5, 0.1, 6)
 
-		old_st := d.geom.type
-		new_st := ShapeType(rnd_range(0, i32(SHAPE_TRIANGLE)))
-
-		d.geom.type = new_st
-
-		if new_st != old_st
+		if rnd_f32() < 0.2
 		{
-			if new_st == SHAPE_CIRCLE
-			{
-				d.geom.geom.circle.rx /= 2
-				d.geom.geom.circle.ry /= 2
-			}
-			else if old_st == SHAPE_CIRCLE
-			{
-				d.geom.geom.circle.rx *= 2
-				d.geom.geom.circle.ry *= 2
+			old_st := d.geom.type
+			new_st := ShapeType(rnd_range(0, i32(SHAPE_TRIANGLE)))
 
+			d.geom.type = new_st
+
+			if new_st != old_st
+			{
+				if new_st == SHAPE_CIRCLE
+				{
+					d.geom.geom.circle.rx /= 2
+					d.geom.geom.circle.ry /= 2
+				}
+				else if old_st == SHAPE_CIRCLE
+				{
+					d.geom.geom.circle.rx *= 2
+					d.geom.geom.circle.ry *= 2
+
+				}
 			}
 		}
-
 
 		switch (d.geom.type)
 		{
