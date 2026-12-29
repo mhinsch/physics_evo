@@ -12,6 +12,7 @@ Animal :: struct
 	oldx, oldy:   f32,
 	d:            f32,
 	age:          int,
+	generation:   int,
 	energy:       f32,
 	min_energy:   f32,
 	energy_share: f32,
@@ -278,6 +279,7 @@ reproduce :: proc(
 	animal.oldx = geoms[0].x
 	animal.oldy = geoms[0].y
 	animal.age = 1
+	animal.generation = parent.generation + 1
 	animal.d = 0
 }
 

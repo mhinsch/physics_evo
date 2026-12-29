@@ -21,13 +21,15 @@ bench_now :: proc() -> f64
 }
 
 
-measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
+measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32, int, int)
 {
 	max_v := f32(0)
 	fastest := 0
 	mean := f32(0)
 	mean_en := f32(0)
 	count := 0
+	oldest := 0
+	max_gen := 0
 
 	for &a, i in animals
 	{
@@ -51,9 +53,11 @@ measure :: proc(animals: []Animal, geom: []Geometry) -> (int, f32, f32, f32)
 			}
 		}
 		mean_en += a.energy
+		oldest = max(oldest, a.age)
+		max_gen = max(max_gen, a.generation)
 	}
 
-	return fastest, max_v, mean / f32(count), mean_en / f32(len(animals))
+	return fastest, max_v, mean / f32(count), mean_en / f32(len(animals)), oldest, max_gen
 }
 
 main :: proc()
@@ -132,6 +136,8 @@ main :: proc()
 	max_v := f32(0)
 	mean_v := f32(0)
 	mean_en := f32(0)
+	oldest := 0
+	max_gen := 0
 
 	n_repr := 0
 	n_died := 0
@@ -196,10 +202,18 @@ main :: proc()
 			fmt.printf("sim: %g\n", sim_t / f64(sim_count))
 			sim_t = 0
 			sim_count = 0
-			fastest, max_v, mean_v, mean_en = measure(animals[:], geoms[:])
+			fastest, max_v, mean_v, mean_en, oldest, max_gen = measure(animals[:], geoms[:])
 			fmt.printf("fastest: %g, mean: %g\n", max_v, mean_v)
 			fmt.printf("%dx%g food, energy: %g\n", n_food, nutrition, mean_en)
-			fmt.printf("%d\tpop: %d -%d, +%d\n", t / 100, len(animals), n_died, n_repr)
+			fmt.printf(
+				"%d\tpop: %d -%d, +%d; mage: %d, mgen %d\n",
+				t / 100,
+				len(animals),
+				n_died,
+				n_repr,
+				oldest,
+				max_gen,
+			)
 			n_repr = 0
 			n_died = 0
 			fastest_x = geoms[animals[fastest].body].x
