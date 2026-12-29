@@ -422,7 +422,7 @@ mutate :: proc(animal: ^Animal)
 		case 1 ..< 2:
 			mutate_property(&animal.color.g, 3, 100, 255)
 		case:
-			mutate_property(&animal.color.r, 3, 100, 255)
+			mutate_property(&animal.color.b, 3, 100, 255)
 		}
 	}
 }
