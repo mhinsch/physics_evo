@@ -45,10 +45,11 @@ create_rnd_shape :: proc(parent_idx: int, maxx: int, maxy: int, scale: f32 = 1.0
 	else if pick < 0.6666
 	{
 		shape.geom.type = SHAPE_CIRCLE
-		r := scale * rnd_f32() * 2 + 0.6
-		aspect := 0.5 + rnd_f32() * 1.5
-		shape.geom.geom.circle.rx = r * math.sqrt(aspect)
-		shape.geom.geom.circle.ry = r / math.sqrt(aspect)
+		area := scale * rnd_f32() * 20 + 1
+		one_side := math.sqrt(area) * math.exp_f32(-rnd_f32() * math.ln_f32(0.2))
+		pick := rnd_f32() > 0.5
+		shape.geom.geom.circle.rx = (pick ? one_side : area / one_side) / 2
+		shape.geom.geom.circle.ry = (!pick ? one_side : area / one_side) / 2
 	}
 	else
 	{
