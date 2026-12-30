@@ -224,7 +224,10 @@ sim_step_range :: proc(
 			shape.torque += hinge_torque
 			p_shape.torque -= hinge_torque
 
-			shape.energy_used += abs(hinge_torque * rel_omega) * dt
+			if shape.action > 0
+			{
+				shape.energy_used += abs(hinge_torque * rel_omega) * dt
+			}
 		}
 	}
 
