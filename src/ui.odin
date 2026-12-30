@@ -42,10 +42,16 @@ handle_input :: proc(
 		delta := rl.GetMouseDelta()
 		camera_pan(camera, uipars, delta.x, delta.y)
 	}
-	if rl.IsMouseButtonDown(.MIDDLE)
+	if rl.IsMouseButtonDown(.MIDDLE) && !rl.IsKeyDown(.LEFT_SHIFT)
 	{
 		mouse := rl.GetMousePosition()
 		camera_zoom_at(camera, uipars, mouse.x, mouse.y, 10)
+	}
+
+	if rl.IsMouseButtonDown(.MIDDLE) && rl.IsKeyDown(.LEFT_SHIFT)
+	{
+		mouse := rl.GetMousePosition()
+		camera_zoom_at(camera, uipars, mouse.x, mouse.y, -20)
 	}
 
 	if rl.IsMouseButtonDown(.RIGHT)
