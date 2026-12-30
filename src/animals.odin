@@ -155,8 +155,7 @@ sim_step_animals :: proc(
 			shapes[g + s].energy_used = 0
 
 			mass += shapes[g + s].mass
-			this_st := shape_storage(shapes[g + s], geoms[g + s].type, segments[g + s].type)
-			storage += this_st
+			storage += shape_storage(shapes[g + s], geoms[g + s].type, segments[g + s].type)
 			bite_size := shape_food(shapes[g + s], geoms[g + s].type, segments[g + s].type)
 			if bite_size > 0
 			{
@@ -166,12 +165,12 @@ sim_step_animals :: proc(
 			if a.repro_idx == i32(s)
 			{
 				// min energy == mass of all upstream segments
-				a.min_energy = mass
+				a.min_energy = storage
 			}
 		}
 
 		a.energy -= upkeep_cost * f32(math.sqrt(mass)) + movement_cost * energy
-		a.energy = min(a.energy, 2 * storage)
+		a.energy = min(a.energy, storage)
 		a.age += 1
 	}
 }
