@@ -139,10 +139,13 @@ main :: proc()
 	n_repr := 0
 	n_died := 0
 	nutrition := config.nutrition
+	info := InfoOverlay{}
+	defer if len(info.text) > 0 do delete(info.text)
 
 	for !rl.WindowShouldClose()
 	{
 		handle_input(&camera, uipars, fastest_x, fastest_y, &n_food, &nutrition, &fast_fps)
+		info_update(&info, &camera, animals[:], shapes[:], geoms[:], segments[:])
 
 		now_sim = bench_now()
 		for i in 0 ..< n_food
@@ -227,6 +230,7 @@ main :: proc()
 
 		rl.EndMode2D()
 		draw_resource_points(food, camera, 0.5, uipars.window_w, uipars.window_h)
+		draw_info_overlay(&info)
 		rl.EndDrawing()
 		t += 1
 	}
