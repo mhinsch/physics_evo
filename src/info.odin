@@ -23,10 +23,7 @@ info_init :: proc(info: ^InfoOverlay)
 	info.font = rl.GetFontDefault()
 	info.font_loaded = false
 
-	candidates := [?]string{
-		INFO_FONT_PATH,
-		"src/assets/LiberationSans-Regular.ttf",
-	}
+	candidates := [?]string{INFO_FONT_PATH, "src/assets/LiberationSans-Regular.ttf"}
 	for path in candidates
 	{
 		font := rl.LoadFontEx(fmt.ctprintf("%s", path), INFO_FONT_SIZE, nil, 0)
@@ -161,8 +158,10 @@ find_animal_at :: proc(
 		{
 			continue
 		}
-		if world_point.x >= min_x && world_point.x <= max_x &&
-		   world_point.y >= min_y && world_point.y <= max_y
+		if world_point.x >= min_x &&
+		   world_point.x <= max_x &&
+		   world_point.y >= min_y &&
+		   world_point.y <= max_y
 		{
 			return a, true
 		}
@@ -178,6 +177,8 @@ segment_type_name :: proc(t: SegmentType) -> string
 		return "mouth"
 	case SEG_STORAGE:
 		return "storage"
+	case SEG_REPRO:
+		return "repro"
 	case SEG_MOVE:
 		return "move"
 	case SEG_NONE:
@@ -215,20 +216,13 @@ format_animal_info :: proc(
 	fmt.sbprintf(&sb, "Animal %d\n", animal_index)
 	fmt.sbprintf(&sb, "body: %d  size: %d\n", a.body, a.size)
 	fmt.sbprintf(&sb, "age: %d  generation: %d\n", a.age, a.generation)
-	fmt.sbprintf(&sb, "energy: %.3f / min %.3f\n", a.energy, a.min_energy)
-	fmt.sbprintf(&sb, "energy_share: %.3f\n", a.energy_share)
+	fmt.sbprintf(&sb, "energy: %.3f\n", a.energy)
+	fmt.sbprintf(&sb, "repro energy: %.3f / idx %d\n", a.min_energy, a.repro_idx)
 	fmt.sbprintf(&sb, "speed d: %.4f\n", a.d)
 	fmt.sbprintf(&sb, "origin: %.2f, %.2f\n", a.oldx, a.oldy)
 	fmt.sbprintf(&sb, "amp t/b: %.3f / %.3f\n", a.amplitude_t, a.amplitude_b)
 	fmt.sbprintf(&sb, "period t/b: %.3f / %.3f\n", a.period_t, a.period_b)
-	fmt.sbprintf(
-		&sb,
-		"color: %d,%d,%d,%d\n",
-		a.color[0],
-		a.color[1],
-		a.color[2],
-		a.color[3],
-	)
+	fmt.sbprintf(&sb, "color: %d,%d,%d,%d\n", a.color[0], a.color[1], a.color[2], a.color[3])
 	fmt.sbprintf(&sb, "\nShapes:\n")
 
 	end := min(a.body + a.size, len(geoms))
@@ -247,14 +241,7 @@ format_animal_info :: proc(
 			mass = shapes[i].mass
 		}
 
-		fmt.sbprintf(
-			&sb,
-			"#%d %s/%s mass %.2f\n",
-			i,
-			shape_label,
-			segment_label,
-			mass,
-		)
+		fmt.sbprintf(&sb, "#%d %s/%s mass %.2f\n", i, shape_label, segment_label, mass)
 		fmt.sbprintf(&sb, "  pos %.1f, %.1f\n", g.x, g.y)
 	}
 
@@ -293,13 +280,7 @@ info_update :: proc(
 			world := rl.GetScreenToWorld2D(mouse, camera^)
 			if animal_index, ok := find_animal_at(animals, geoms, world); ok
 			{
-				new_text := format_animal_info(
-					animal_index,
-					animals,
-					shapes,
-					geoms,
-					segments,
-				)
+				new_text := format_animal_info(animal_index, animals, shapes, geoms, segments)
 				if len(info.text) > 0
 				{
 					delete(info.text)
@@ -326,13 +307,7 @@ draw_info_overlay :: proc(info: ^InfoOverlay)
 	}
 
 	rl.DrawRectangle(0, 0, panel_w, screen_h, rl.Color{0, 0, 0, 165})
-	rl.DrawRectangleLines(
-		0,
-		0,
-		panel_w,
-		screen_h,
-		rl.Color{255, 255, 255, 70},
-	)
+	rl.DrawRectangleLines(0, 0, panel_w, screen_h, rl.Color{255, 255, 255, 70})
 
 	text := info.text
 	if len(text) == 0

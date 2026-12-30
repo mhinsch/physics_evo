@@ -7,34 +7,34 @@ import rl "vendor:raylib"
 
 Animal :: struct
 {
-	body:         int,
-	size:         int,
-	oldx, oldy:   f32,
-	d:            f32,
-	age:          int,
-	generation:   int,
-	energy:       f32,
-	min_energy:   f32,
-	energy_share: f32,
-	amplitude_b:  f32,
-	amplitude_t:  f32,
-	period_t:     f32,
-	period_b:     f32,
-	color:        rl.Color,
+	body:        int,
+	size:        int,
+	oldx, oldy:  f32,
+	d:           f32,
+	age:         int,
+	generation:  int,
+	energy:      f32,
+	min_energy:  f32,
+	repro_idx:   i32,
+	amplitude_b: f32,
+	amplitude_t: f32,
+	period_t:    f32,
+	period_b:    f32,
+	color:       rl.Color,
 }
 
 SegmentType :: enum
 {
 	MOUTH = 0,
 	STORAGE,
-	//	REPRO,
+	REPRO,
 	MOVE,
 	NONE,
 }
 
 SEG_MOUTH :: SegmentType.MOUTH
 SEG_STORAGE :: SegmentType.STORAGE
-//SEG_REPRO :: SegmentType.REPRO
+SEG_REPRO :: SegmentType.REPRO
 SEG_MOVE :: SegmentType.MOVE
 SEG_NONE :: SegmentType.NONE
 
@@ -76,11 +76,11 @@ shape_storage :: proc(s: Shape2D, ta: ShapeType, te: SegmentType) -> f32
 	{
 		f = 0.0
 	}
-	/*	else if te == SEG_REPRO
+	else if te == SEG_REPRO
 	{
 		f = 2.0
 	}
-*/return s.mass * f
+	return s.mass * f
 }
 
 
@@ -131,7 +131,14 @@ sim_step_animals :: proc(
 {
 	for &a, i in animals
 	{
+		if a.energy < 0
+		{
+			continue
+		}
+
 		g := a.body
+
+		a.min_energy = math.INF_F32
 
 		energy := f32(0)
 		mass := f32(0)
@@ -148,12 +155,18 @@ sim_step_animals :: proc(
 			shapes[g + s].energy_used = 0
 
 			mass += shapes[g + s].mass
-			storage += shape_storage(shapes[g + s], geoms[g + s].type, segments[g + s].type)
+			this_st := shape_storage(shapes[g + s], geoms[g + s].type, segments[g + s].type)
+			storage += this_st
 			bite_size := shape_food(shapes[g + s], geoms[g + s].type, segments[g + s].type)
 			if bite_size > 0
 			{
 				f := eat_s(food, i32(math.floor(geoms[g + s].x)), i32(math.floor(geoms[g + s].y)))
 				a.energy += min(bite_size, f32(f) * nutrition)
+			}
+			if a.repro_idx == i32(s)
+			{
+				// min energy == mass of all upstream segments
+				a.min_energy = mass
 			}
 		}
 
@@ -177,6 +190,29 @@ does_reproduce :: proc(animal: Animal, shapes: []Shape2D, gem: []Geometry) -> in
 	else do return 0
 }
 
+advance_repro_idx :: proc(animal: ^Animal, segments: []Segment)
+{
+	idx := animal.repro_idx
+	i := i32(len(segments)) - 1
+	found := i32(len(segments))
+	for i >= 0
+	{
+		if i > idx && segments[i].type == SEG_REPRO
+		{
+			found = i
+		}
+		if i == idx && found < i32(len(segments))
+		{
+			break
+		}
+		if i <= idx && segments[i].type == SEG_REPRO
+		{
+			found = i
+		}
+		i -= 1
+	}
+	animal.repro_idx = found
+}
 
 reproduce :: proc(
 	parent: ^Animal,
@@ -192,9 +228,17 @@ reproduce :: proc(
 	idx: int,
 )
 {
+	en_transfer := shape_storage(
+		p_shapes[parent.repro_idx],
+		p_geoms[parent.repro_idx].type,
+		p_segments[parent.repro_idx].type,
+	)
+	animal.energy = en_transfer
+	parent.energy -= en_transfer
 	parent.energy -= 0.5
-	animal.energy = parent.energy * parent.energy_share
-	parent.energy -= parent.energy * parent.energy_share
+
+	advance_repro_idx(parent, p_segments)
+	parent.min_energy = math.INF_F32
 
 	mutate(animal)
 	if animal.size < parent.size
@@ -287,6 +331,9 @@ reproduce :: proc(
 	animal.age = 1
 	animal.generation = parent.generation + 1
 	animal.d = 0
+	animal.repro_idx = i32(len(segments))
+	animal.min_energy = math.INF_F32
+	advance_repro_idx(animal, segments)
 }
 
 mutate_shapes :: proc(descs: []ShapeDesc)
@@ -416,8 +463,6 @@ mutate :: proc(animal: ^Animal)
 	if rnd_f32() < 0.1 do animal.amplitude_t += f32_n(0, 0.1)
 	if rnd_f32() < 0.1 do animal.period_b += f32_n(0, 1)
 	if rnd_f32() < 0.1 do animal.period_t += f32_n(0, 0.3)
-	if rnd_f32() < 0.1 do mutate_property(&animal.min_energy, 2, 5, 100)
-	if rnd_f32() < 0.1 do mutate_property(&animal.energy_share, 0.05, 0.01, 0.99)
 	if rnd_f32() < 0.1
 	{
 		pick := rnd_f32() * 3

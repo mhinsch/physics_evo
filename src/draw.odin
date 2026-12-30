@@ -28,6 +28,9 @@ segment_pattern_value :: proc(seg_type: SegmentType, u, v: f32) -> f32
 	case SEG_MOVE:
 		/* Diagonal stripes. */
 		return (fract((u + v) * 4.0) < 0.5) || (abs(fract((u - v) * 4.0)) < 0.5) ? 0.35 : 1.0
+	case SEG_REPRO:
+		/* Diagonal stripes. */
+		return (fract(u) > 0.5 || fract(v) > 0.5) ? 0.35 : 1.0
 	case SEG_NONE:
 		return 1.0
 	}
@@ -189,6 +192,7 @@ draw_bodies_fast :: proc(
 			tex_vertex(v2, u0, dv)
 		}
 		else // SHAPE_CIRCLE / ellipse
+		
 		{
 			rx := b.geom.circle.rx
 			ry := b.geom.circle.ry

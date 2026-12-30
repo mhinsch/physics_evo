@@ -93,6 +93,7 @@ main :: proc()
 	render_count := 0
 
 	t := 0
+	t_pop := 0
 
 	shapes, geoms, segments, animals, descs := create_ini_pop(
 		config.ini_population,
@@ -167,14 +168,15 @@ main :: proc()
 				config.upkeep_cost,
 				config.movement_cost,
 			)
+			if t_pop % config.sim_pop_freq == 0
+			{
+				n_m, n_p := pop_sim_step(&animals, &shapes, &geoms, &segments, &descs)
+				n_died += n_m
+				n_repr += n_p
+			}
+			t_pop += 1
 		}
 
-		if t % config.sim_pop_freq == 0
-		{
-			n_m, n_p := pop_sim_step(&animals, &shapes, &geoms, &segments, &descs)
-			n_died += n_m
-			n_repr += n_p
-		}
 
 		physics_pool_run(
 			&physics_pool,

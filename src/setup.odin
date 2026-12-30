@@ -77,8 +77,8 @@ create_rnd_animal :: proc(idx: int, size: int) -> Animal
 		amplitude_b = f32(rnd_f64() * 3),
 		period_t = f32(rnd_f64() * 20),
 		period_b = f32(rnd_f64() * 10),
-		min_energy = 5.0,
-		energy_share = 0.5,
+		min_energy = math.INF_F32,
+		repro_idx = i32(size),
 		color = rnd_color(),
 	}
 }
@@ -154,6 +154,7 @@ create_ini_pop :: proc(
 		apply_animal_color(geoms[idx:][:sizes[i]], animals[i].color)
 		animals[i].oldx = geoms[idx].x
 		animals[i].oldy = geoms[idx].y
+		advance_repro_idx(&animals[i], segments[idx:][:sizes[i]])
 		idx += sizes[i]
 	}
 

@@ -52,7 +52,7 @@ default_config :: proc() -> Config
 		max_shapes = 7,
 		speedup = 5,
 		sim_animal_freq = 3,
-		sim_pop_freq = 10,
+		sim_pop_freq = 4,
 		dt = 0.01,
 		pos_iters = 3,
 		food = 20,

@@ -42,19 +42,19 @@ make_eel :: proc(start_x, start_y: f32, idx: int) -> ([EEL_SHAPE_COUNT]ShapeDesc
 
 	animal := Animal \
 	{
-		body         = idx,
-		size         = EEL_SHAPE_COUNT,
-		oldx         = start_x,
-		oldy         = start_y,
-		energy       = 50,
-		age          = 1,
-		amplitude_t  = 0.1 + rnd_f32() * 0.3,
-		amplitude_b  = 0.1 + rnd_f32() * 0.3,
-		period_t     = 10.0 + rnd_f32() * 10,
-		period_b     = 1.0 + rnd_f32(),
-		min_energy   = 5.0,
-		energy_share = 0.5,
-		color        = rnd_color(),
+		body        = idx,
+		size        = EEL_SHAPE_COUNT,
+		oldx        = start_x,
+		oldy        = start_y,
+		energy      = 50,
+		age         = 1,
+		amplitude_t = 0.1 + rnd_f32() * 0.3,
+		amplitude_b = 0.1 + rnd_f32() * 0.3,
+		period_t    = 10.0 + rnd_f32() * 10,
+		period_b    = 1.0 + rnd_f32(),
+		min_energy  = math.INF_F32,
+		repro_idx   = 7,
+		color       = rnd_color(),
 	}
 
 	return descs, animal
