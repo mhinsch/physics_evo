@@ -75,7 +75,7 @@ main :: proc()
 	uipars.world_h = uipars.window_h * 2
 
 	rl.InitWindow(c.int(uipars.window_w), c.int(uipars.window_h), "Pysics Evo")
-	rl.SetWindowPosition(80, 80)
+	rl.SetWindowPosition(0, 0)
 	rl.SetTargetFPS(i32(config.target_fps))
 
 	camera: rl.Camera2D
