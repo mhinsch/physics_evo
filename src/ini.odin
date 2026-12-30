@@ -157,14 +157,13 @@ shape_from_desc :: proc(
 		0.0,
 		1.0,
 	)
-	opacity :=
-		SHAPE_OPACITY_MIN + (SHAPE_OPACITY_MAX - SHAPE_OPACITY_MIN) * density_t
+	opacity := SHAPE_OPACITY_MIN + (SHAPE_OPACITY_MAX - SHAPE_OPACITY_MIN) * density_t
 	geom.color[3] = u8(opacity * 255.0 + 0.5)
 
 	shape.parent_idx = desc.parent_idx
 	shape.target_angle = desc.target_angle
-	shape.motor_force = desc.motor_force
-	shape.elasticity = desc.elasticity
+	shape.max_force = desc.motor_force
+	shape.force = desc.elasticity
 	shape.damping = desc.damping
 	shape.action = 0.0
 

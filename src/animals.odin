@@ -27,12 +27,14 @@ SegmentType :: enum
 {
 	MOUTH = 0,
 	STORAGE,
+	//	REPRO,
 	MOVE,
 	NONE,
 }
 
 SEG_MOUTH :: SegmentType.MOUTH
 SEG_STORAGE :: SegmentType.STORAGE
+//SEG_REPRO :: SegmentType.REPRO
 SEG_MOVE :: SegmentType.MOVE
 SEG_NONE :: SegmentType.NONE
 
@@ -74,7 +76,11 @@ shape_storage :: proc(s: Shape2D, ta: ShapeType, te: SegmentType) -> f32
 	{
 		f = 0.0
 	}
-	return s.mass * f
+	/*	else if te == SEG_REPRO
+	{
+		f = 2.0
+	}
+*/return s.mass * f
 }
 
 
@@ -134,7 +140,7 @@ sim_step_animals :: proc(
 		for s := 0; s < a.size; s += 1
 		{
 			shapes[g + s].action =
-				a.amplitude_b * math.sin_f32(f32(t) / a.period_t - f32(s) / a.period_b)
+				segments[g + s].type == SEG_MOVE ? a.amplitude_b * math.sin_f32(f32(t) / a.period_t - f32(s) / a.period_b) : 0
 
 			energy +=
 				shapes[g + s].energy_used *

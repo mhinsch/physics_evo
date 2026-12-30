@@ -69,8 +69,8 @@ Shape2D :: struct
 	/* Hinge state & controls (unused on root where parent_idx < 0) */
 	parent_idx:                       int,
 	target_angle:                     f32, /* Desired relative angle */
-	motor_force:                      f32, /* Max torque / drive strength */
-	elasticity:                       f32, /* Angular spring stiffness (k) */
+	max_force:                        f32, /* Max torque / drive strength */
+	force:                            f32, /* Angular spring stiffness (k) */
 	damping:                          f32, /* Angular velocity damping */
 	action:                           f32,
 
@@ -215,10 +215,10 @@ sim_step_range :: proc(
 			angle_err := wrap_angle(shape.action + shape.target_angle - rel_angle)
 			rel_omega := shape.omega - p_shape.omega
 
-			hinge_torque := shape.elasticity * angle_err - shape.damping * rel_omega
-			if shape.motor_force > 0.0
+			hinge_torque := shape.force * angle_err - shape.damping * rel_omega
+			if shape.max_force > 0.0
 			{
-				hinge_torque = clamp(hinge_torque, -shape.motor_force, shape.motor_force)
+				hinge_torque = clamp(hinge_torque, -shape.max_force, shape.max_force)
 			}
 
 			shape.torque += hinge_torque
