@@ -140,7 +140,8 @@ main :: proc()
 	n_died := 0
 	nutrition := config.nutrition
 	info := InfoOverlay{}
-	defer if len(info.text) > 0 do delete(info.text)
+	info_init(&info)
+	defer info_destroy(&info)
 
 	for !rl.WindowShouldClose()
 	{
