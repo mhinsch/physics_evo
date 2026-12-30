@@ -174,15 +174,15 @@ segment_type_name :: proc(t: SegmentType) -> string
 	switch t
 	{
 	case SEG_MOUTH:
-		return "mouth"
+		return "MOUTH"
 	case SEG_STORAGE:
-		return "storage"
+		return "STORAGE"
 	case SEG_REPRO:
-		return "repro"
+		return "REPRO"
 	case SEG_MOVE:
-		return "move"
+		return "MOVE"
 	case SEG_NONE:
-		return "none"
+		return "---"
 	}
 	return "?"
 }
@@ -192,11 +192,11 @@ shape_type_name :: proc(t: ShapeType) -> string
 	switch t
 	{
 	case SHAPE_RECT:
-		return "rect"
+		return "RECT"
 	case SHAPE_CIRCLE:
-		return "ellipse"
+		return "CIRCLE"
 	case SHAPE_TRIANGLE:
-		return "triangle"
+		return "TRIANGLE"
 	}
 	return "?"
 }
@@ -231,18 +231,19 @@ format_animal_info :: proc(
 		g := geoms[i]
 		shape_label := shape_type_name(g.type)
 		segment_label := "?"
-		if i < len(segments)
-		{
-			segment_label = segment_type_name(segments[i].type)
-		}
+		segment_label = segment_type_name(segments[i].type)
 		mass := f32(0)
-		if i < len(shapes)
-		{
-			mass = shapes[i].mass
-		}
+		mass = shapes[i].mass
 
-		fmt.sbprintf(&sb, "#%d %s/%s mass %.2f\n", i, shape_label, segment_label, mass)
-		fmt.sbprintf(&sb, "  pos %.1f, %.1f\n", g.x, g.y)
+		fmt.sbprintf(
+			&sb,
+			"#%d (%d) %s %s\n",
+			(i < 0 ? i : i - a.body),
+			shapes[i].parent_idx - a.body,
+			shape_label,
+			segment_label,
+		)
+		fmt.sbprintf(&sb, "x=%.1f, y=%.1f mass %.2f\n", g.x, g.y, mass)
 	}
 
 	return strings.clone(strings.to_string(sb))
